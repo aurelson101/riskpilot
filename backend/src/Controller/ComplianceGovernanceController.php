@@ -282,6 +282,10 @@ final readonly class ComplianceGovernanceController
             || (isset($data['rationale']) && (!is_string($data['rationale']) || mb_strlen($data['rationale']) > 2000))) {
             return $this->invalid('Renseignez des identifiants positifs, un pourcentage entier, un booléen et une justification de 2000 caractères maximum.');
         }
+        $relationType = $data['relationType'] ?? 'UNSPECIFIED';
+        if (!in_array($relationType, RequirementMapping::RELATION_TYPES, true)) {
+            return $this->invalid('Type de correspondance invalide.');
+        }
         $source = $this->requirements->find($data['sourceRequirementId']);
         $target = $this->requirements->find($data['targetRequirementId']);
         if (null === $source || null === $target) {
@@ -289,11 +293,12 @@ final readonly class ComplianceGovernanceController
         }
         $organization = $this->currentUser->get()->getOrganization();
         try {
-            $mapping = new RequirementMapping($organization, $source, $target, (int) ($data['coveragePercent'] ?? 100), (bool) ($data['inheritEvidence'] ?? false), $this->currentUser->get(), isset($data['rationale']) ? (string) $data['rationale'] : null);
+            $mapping = new RequirementMapping($organization, $source, $target, (int) ($data['coveragePercent'] ?? 100), (bool) ($data['inheritEvidence'] ?? false), $this->currentUser->get(), isset($data['rationale']) ? (string) $data['rationale'] : null, $relationType);
             $existing = $this->mappings->findOneBy(['organization' => $organization, 'sourceRequirement' => $source, 'targetRequirement' => $target]);
             if ($existing instanceof RequirementMapping) {
                 if ($existing->getCoveragePercent() === $mapping->getCoveragePercent()
                     && $existing->doesInheritEvidence() === $mapping->doesInheritEvidence()
+                    && $existing->getRelationType() === $mapping->getRelationType()
                     && $existing->getRationale() === $mapping->getRationale()) {
                     return new JsonResponse($this->mappingResponse($existing));
                 }
@@ -344,7 +349,7 @@ final readonly class ComplianceGovernanceController
                 ++$skipped;
                 continue;
             }
-            $this->entityManager->persist(new RequirementMapping($organization, $source, $target, $suggestion['coverage'], false, $actor, $suggestion['rationale']));
+            $this->entityManager->persist(new RequirementMapping($organization, $source, $target, $suggestion['coverage'], false, $actor, $suggestion['rationale'], provenance: 'STARTER_CATALOG'));
             ++$created;
         }
         $this->entityManager->flush();
@@ -365,6 +370,38 @@ final readonly class ComplianceGovernanceController
         return new JsonResponse(null, 204);
     }
 
+    #[Route('/api/requirement-mappings/{id<\d+>}/approve', methods: ['POST'])]
+    public function approveRequirementMapping(int $id, Request $request): JsonResponse
+    {
+        $actor = $this->currentUser->get();
+        if (!$this->canManage()) {
+            return $this->forbidden();
+        }
+        $mapping = $this->mappings->findOneVisibleTo($id, $actor);
+        if (null === $mapping) {
+            return $this->notFound('Correspondance introuvable.');
+        }
+        if ($mapping->getCreatedBy()->getId() === $actor->getId() || $mapping->getOrganization() !== $actor->getOrganization()) {
+            return $this->forbidden('La validation exige un autre réviseur de la même organisation.');
+        }
+        $relationType = '' === $request->getContent() ? null : ($request->toArray()['relationType'] ?? null);
+        if (null !== $relationType && (!is_string($relationType) || !in_array($relationType, RequirementMapping::RELATION_TYPES, true))) {
+            return $this->invalid('Type de correspondance invalide.');
+        }
+        try {
+            $this->entityManager->wrapInTransaction(function () use ($mapping, $actor, $relationType): void {
+                $this->entityManager->refresh($mapping, \Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE);
+                $mapping->approve($actor, $relationType);
+            });
+        } catch (\DomainException $exception) {
+            return $this->forbidden($exception->getMessage());
+        } catch (\InvalidArgumentException $exception) {
+            return $this->invalid($exception->getMessage());
+        }
+
+        return new JsonResponse($this->mappingResponse($mapping));
+    }
+
     #[Route('/api/compliance-results/{id<\d+>}/inherited-evidence', methods: ['GET'])]
     public function inheritedEvidence(int $id): JsonResponse
     {
@@ -375,6 +412,9 @@ final readonly class ComplianceGovernanceController
         }
         $items = [];
         foreach ($this->mappings->findBy(['organization' => $actor->getOrganization(), 'targetRequirement' => $result->getRequirement(), 'inheritEvidence' => true]) as $mapping) {
+            if (null === $mapping->getReviewedAt()) {
+                continue;
+            }
             foreach ($this->results->findEvidenceSources($result->getAssessment(), $mapping->getSourceRequirement()) as $source) {
                 if ($source->getAssessment()->getOrganization() === $actor->getOrganization() && [] !== $source->getEvidence()) {
                     $items[] = ['mappingId' => $mapping->getId(), 'coveragePercent' => $mapping->getCoveragePercent(), 'sourceRequirement' => $source->getRequirement()->getReference(), 'sourceFramework' => $source->getRequirement()->getFramework()->getName(), 'assessmentId' => $source->getAssessment()->getId(), 'evidence' => $source->getEvidence()];
@@ -413,7 +453,7 @@ final readonly class ComplianceGovernanceController
     /** @return array<string, mixed> */
     private function mappingResponse(RequirementMapping $mapping): array
     {
-        return ['id' => $mapping->getId(), 'source' => ['id' => $mapping->getSourceRequirement()->getId(), 'reference' => $mapping->getSourceRequirement()->getReference(), 'framework' => $mapping->getSourceRequirement()->getFramework()->getName()], 'target' => ['id' => $mapping->getTargetRequirement()->getId(), 'reference' => $mapping->getTargetRequirement()->getReference(), 'framework' => $mapping->getTargetRequirement()->getFramework()->getName()], 'coveragePercent' => $mapping->getCoveragePercent(), 'inheritEvidence' => $mapping->doesInheritEvidence(), 'rationale' => $mapping->getRationale(), 'direction' => 'SOURCE_TO_TARGET', 'createdBy' => ['id' => $mapping->getCreatedBy()->getId(), 'name' => $this->userName($mapping->getCreatedBy())], 'createdAt' => $mapping->getCreatedAt()->format(DATE_ATOM)];
+        return ['id' => $mapping->getId(), 'source' => ['id' => $mapping->getSourceRequirement()->getId(), 'reference' => $mapping->getSourceRequirement()->getReference(), 'framework' => $mapping->getSourceRequirement()->getFramework()->getName()], 'target' => ['id' => $mapping->getTargetRequirement()->getId(), 'reference' => $mapping->getTargetRequirement()->getReference(), 'framework' => $mapping->getTargetRequirement()->getFramework()->getName()], 'coveragePercent' => $mapping->getCoveragePercent(), 'inheritEvidence' => $mapping->doesInheritEvidence(), 'rationale' => $mapping->getRationale(), 'direction' => 'SOURCE_TO_TARGET', 'relationType' => $mapping->getRelationType(), 'provenance' => $mapping->getProvenance(), 'reviewedAt' => $mapping->getReviewedAt()?->format(DATE_ATOM), 'reviewedBy' => null === ($reviewer = $mapping->getReviewedBy()) ? null : ['id' => $reviewer->getId(), 'name' => $this->userName($reviewer)], 'createdBy' => ['id' => $mapping->getCreatedBy()->getId(), 'name' => $this->userName($mapping->getCreatedBy())], 'createdAt' => $mapping->getCreatedAt()->format(DATE_ATOM)];
     }
 
     /**

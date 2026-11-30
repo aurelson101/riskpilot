@@ -21,9 +21,19 @@ class RequirementMapping
     #[ORM\Column(type: 'text', nullable: true)] private ?string $rationale = null;
     #[ORM\ManyToOne] #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')] private User $createdBy;
     #[ORM\Column] private \DateTimeImmutable $createdAt;
-    public function __construct(Organization $organization, Requirement $source, Requirement $target, int $coveragePercent, bool $inheritEvidence, User $createdBy, ?string $rationale)
+    public const RELATION_TYPES = ['UNSPECIFIED', 'EQUIVALENT', 'PARTIAL', 'RELATED'];
+    public const PROVENANCES = ['MANUAL', 'STARTER_CATALOG'];
+
+    #[ORM\Column(length: 24, options: ['default' => 'UNSPECIFIED'])] private string $relationType;
+    #[ORM\Column(length: 24, options: ['default' => 'MANUAL'])] private string $provenance;
+    #[ORM\ManyToOne] #[ORM\JoinColumn(onDelete: 'RESTRICT')] private ?User $reviewedBy = null;
+    #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $reviewedAt = null;
+
+    public function __construct(Organization $organization, Requirement $source, Requirement $target, int $coveragePercent, bool $inheritEvidence, User $createdBy, ?string $rationale, string $relationType = 'UNSPECIFIED', string $provenance = 'MANUAL')
     {
-        if ($source === $target || $coveragePercent < 1 || $coveragePercent > 100) {
+        if ($source === $target || $coveragePercent < 1 || $coveragePercent > 100
+            || !in_array($relationType, self::RELATION_TYPES, true)
+            || !in_array($provenance, self::PROVENANCES, true)) {
             throw new \InvalidArgumentException('Correspondance d’exigences invalide.');
         } $this->organization = $organization;
         $this->sourceRequirement = $source;
@@ -32,6 +42,8 @@ class RequirementMapping
         $this->inheritEvidence = $inheritEvidence;
         $this->createdBy = $createdBy;
         $this->rationale = null === $rationale || '' === trim($rationale) ? null : trim($rationale);
+        $this->relationType = $relationType;
+        $this->provenance = $provenance;
         $this->createdAt = new \DateTimeImmutable();
     }
 
@@ -63,6 +75,47 @@ class RequirementMapping
     public function doesInheritEvidence(): bool
     {
         return $this->inheritEvidence;
+    }
+
+    public function getRelationType(): string
+    {
+        return $this->relationType;
+    }
+
+    public function getProvenance(): string
+    {
+        return $this->provenance;
+    }
+
+    public function getReviewedBy(): ?User
+    {
+        return $this->reviewedBy;
+    }
+
+    public function getReviewedAt(): ?\DateTimeImmutable
+    {
+        return $this->reviewedAt;
+    }
+
+    public function approve(User $reviewer, ?string $relationType = null): void
+    {
+        if ($reviewer->getOrganization() !== $this->organization || $reviewer->getId() === $this->createdBy->getId()) {
+            throw new \DomainException('La validation exige un autre réviseur de la même organisation.');
+        }
+
+        if (null === $this->reviewedAt) {
+            if ('UNSPECIFIED' === $this->relationType) {
+                if (null === $relationType || 'UNSPECIFIED' === $relationType || !in_array($relationType, self::RELATION_TYPES, true)) {
+                    throw new \InvalidArgumentException('Choisissez un type de correspondance avant de valider.');
+                }
+                $this->relationType = $relationType;
+            } elseif (null !== $relationType && $relationType !== $this->relationType) {
+                throw new \InvalidArgumentException('Le type proposé à la création ne peut pas être modifié pendant la validation.');
+            }
+
+            $this->reviewedBy = $reviewer;
+            $this->reviewedAt = new \DateTimeImmutable();
+        }
     }
 
     public function getRationale(): ?string
