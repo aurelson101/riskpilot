@@ -52,8 +52,8 @@ séparée, rappels d'échéances DORA/CRA/AI Act et banc d'évaluation du copilo
 
 Mise à jour : SAML 2.0 (vérification de signature en mode strict, recette réelle avec Keycloak 26 le même jour), rattachement des comptes SCIM par `externalId`, journalisation SCIM dans l'audit scellé, fournisseur IA auto-hébergé (Ollama, vLLM, LiteLLM…) et contexte réglementaire du copilote.
 
-Veille un outil GRC open source du 6 décembre 2026 (versions 4.1.3 à 4.4.0, notes de
-version publiques ; aucun code ni catalogue tiers repris) : la **date cible de
+Veille concurrentielle du 6 décembre 2026 (notes de version publiques d'un
+produit GRC open source, trois mois d'évolutions ; aucun code ni catalogue tiers repris) : la **date cible de
 traitement** des scénarios de risque est ajoutée (champ `targetTreatmentDate`,
 formulaire « Échéance de traitement », mention « Traitement en retard » dans le
 registre et indicateur `treatmentOverdue` dans l'API ; un risque accepté, clos ou

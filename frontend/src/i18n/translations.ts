@@ -2228,6 +2228,7 @@ const pairs: Array<[fr: string, en: string]> = [
   ["Aucun élément enregistré.", "No item recorded."],
   ["Critiques ·", "Critical ·"],
   ["action(s) affichée(s)", "action(s) displayed"],
+  ["Progression moyenne des actions affichées", "Average progress of displayed actions"],
   ["Informations complémentaires", "Additional information"],
   ["Parcours EBIOS RM", "EBIOS RM workflow"],
   ["À compléter avant validation :", "Complete before validation:"],

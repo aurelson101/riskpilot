@@ -59,6 +59,7 @@ import { useAuth } from "../auth/useAuth";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
 import { useConfirmation } from "../components/confirmation-context";
 import axios from "axios";
+import { averageActionProgress } from "./actionProgress";
 
 const statuses = [
   "OPEN",
@@ -629,6 +630,21 @@ export function ActionsPage() {
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
             {filteredActions.length} action(s) affichée(s)
           </Typography>
+          {averageActionProgress(filteredActions) !== null && (
+            <Box sx={{ mt: 1 }}>
+              <Typography variant="body2" color="text.secondary">
+                <span>Progression moyenne des actions affichées</span>
+                {" : "}
+                {averageActionProgress(filteredActions)} %
+              </Typography>
+              <LinearProgress
+                aria-label="Progression moyenne des actions affichées"
+                variant="determinate"
+                value={averageActionProgress(filteredActions) ?? 0}
+                sx={{ mt: 0.5, height: 6, borderRadius: 3 }}
+              />
+            </Box>
+          )}
         </CardContent>
       </Card>
       {view === "table" && (
