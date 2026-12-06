@@ -80,6 +80,15 @@ minute et par adresse. Limites : numérotation des articles à confirmer sur les
 textes officiels, calendrier d'application de l'AI Act susceptible d'évoluer ;
 préparation à la conformité, pas une certification ni un avis juridique.
 
+Finalisation des packs du 6 décembre 2026 : RGPD de 11 à 41 exigences (principes
+de l'art. 5, consentement, données sensibles, détail des droits 13 à 22,
+notification des violations, DPO, transferts), DORA de 31 à 41 (art. 4, 15, 20,
+22, 23, 27, 28.4, 28.7, 30.2, 30.3) et CRA de 40 à 49 (art. 15, 18, 19, 20, 24,
+30, annexes III à V). Le test de couverture compte désormais plus de 300
+références vérifiées. Les packs TISAX (questions reformulées, à confirmer avec
+l'import CSV du catalogue officiel) et les numérotations d'articles restent à
+valider sur les textes officiels.
+
 ### Écarts fonctionnels restants pour un GRC multi-réglementaire
 
 - **Notifications** : rappels quotidiens en place ; pas de dépôt direct auprès des autorités.
