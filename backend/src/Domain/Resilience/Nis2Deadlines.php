@@ -24,7 +24,7 @@ final class Nis2Deadlines
             $this->step('EARLY_WARNING', 'ART-23.4-A', $awareAt->modify('+24 hours'), $earlyWarningAt, $significant, false, $now),
             $this->step('NOTIFICATION', 'ART-23.4-B', $awareAt->modify('+72 hours'), $notifiedAt, $significant, false, $now),
             // Sans notification déposée, l'échéance est une borne haute calculée sur la dernière date de notification possible.
-            $this->step('FINAL_REPORT', 'ART-23.4-D', $finalBase->modify('+1 month'), $finalReportAt, $significant, null === $notifiedAt, $now),
+            $this->step('FINAL_REPORT', 'ART-23.4-D', \App\Domain\Regulatory\CalendarMonth::after($finalBase), $finalReportAt, $significant, null === $notifiedAt, $now),
         ];
     }
 

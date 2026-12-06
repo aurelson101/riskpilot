@@ -87,7 +87,7 @@ final class RegulatoryDeadlines
             // Sans date de qualification, 24 h après la prise de connaissance est une borne haute : l'échéance réelle peut être plus proche.
             $step('INITIAL', 'ART-19.4-A', $initialDue, !$classifiedAt instanceof \DateTimeImmutable),
             $step('INTERMEDIATE', 'ART-19.4-B', $intermediateDue, !isset($done['INITIAL'])),
-            $step('FINAL', 'ART-19.4-C', $finalBase->modify('+1 month'), !isset($done['INTERMEDIATE'])),
+            $step('FINAL', 'ART-19.4-C', CalendarMonth::after($finalBase), !isset($done['INTERMEDIATE'])),
         ];
     }
 
@@ -120,7 +120,7 @@ final class RegulatoryDeadlines
         return [
             $step('EARLY_WARNING', 'ART-14.4-A', $awareAt->modify('+24 hours')),
             $step('NOTIFICATION', 'ART-14.4-B', $awareAt->modify('+72 hours')),
-            $step('FINAL', 'ART-14.4-C', ($done['NOTIFICATION'] ?? $awareAt->modify('+72 hours'))->modify('+1 month'), !isset($done['NOTIFICATION'])),
+            $step('FINAL', 'ART-14.4-C', CalendarMonth::after($done['NOTIFICATION'] ?? $awareAt->modify('+72 hours')), !isset($done['NOTIFICATION'])),
         ];
     }
 

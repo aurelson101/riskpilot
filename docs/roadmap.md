@@ -47,6 +47,7 @@ produit. Les critères ci-dessous sont des travaux à réaliser, pas des livrais
 - **Livré** : packs NIS2 (30), AI Act (69) et ISO 27001 (amendement climat 2024) complétés, contrôles de couverture automatisés, limitation de débit des questionnaires fournisseurs publics.
 - **Livré** : progression moyenne des actions affichées (plans d'action).
 - **Livré (sécurité)** : Symfony 7.4.24/25 (18 avis sur 9 paquets) et correctifs npm (`react-router-dom` 7.18.7) ; `composer audit` et `npm audit` sans avis.
+- **Corrigé** : échéance « un mois après » des rapports finaux NIS2, DORA et CRA (le 31 janvier débordait au 3 mars au lieu du 28 février).
 - **P2** : filtres de widgets du tableau de bord, option de réinitialisation des statuts lors de la création d'une évaluation depuis une base.
 
 ## Ajouts du 2026-11-21
