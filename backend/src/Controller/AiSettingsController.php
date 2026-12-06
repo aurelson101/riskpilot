@@ -24,8 +24,9 @@ final readonly class AiSettingsController
 {
     private const PRESETS = [
         'MISTRAL' => ['baseUrl' => 'https://api.mistral.ai/v1', 'model' => 'mistral-large-latest'],
-        'OPENAI' => ['baseUrl' => 'https://api.openai.com/v1', 'model' => 'gpt-5-mini'],
-        'GEMINI' => ['baseUrl' => 'https://generativelanguage.googleapis.com/v1beta', 'model' => 'gemini-3.5-flash-lite'],
+        'OPENAI' => ['baseUrl' => 'https://api.openai.com/v1', 'model' => 'gpt-6-luna'],
+        'GEMINI' => ['baseUrl' => 'https://generativelanguage.googleapis.com/v1beta', 'model' => 'gemini-4-hydrogen'],
+        'ANTHROPIC' => ['baseUrl' => 'https://api.anthropic.com/v1', 'model' => 'claude-sonnet-5-5'],
         // Modèle auto-hébergé : l'adresse est choisie parmi AI_SELF_HOSTED_ENDPOINTS et le nom du modèle est libre.
         'SELF_HOSTED' => ['baseUrl' => '', 'model' => ''],
     ];
@@ -33,8 +34,9 @@ final readonly class AiSettingsController
     /** Modèles acceptés côté serveur : toute valeur hors liste est refusée, quel que soit le fournisseur. */
     public const MODELS = [
         'MISTRAL' => ['codestral-latest', 'mistral-large-latest', 'mistral-medium-latest', 'mistral-medium-3-5', 'mistral-small-latest', 'mistral-small-2603', 'ministral-14b-2512'],
-        'OPENAI' => ['gpt-5-mini', 'gpt-4.1-mini', 'gpt-4.1'],
-        'GEMINI' => ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'],
+        'OPENAI' => ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5-mini', 'gpt-4.1-mini', 'gpt-4.1'],
+        'GEMINI' => ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'],
+        'ANTHROPIC' => ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'],
         'SELF_HOSTED' => [],
     ];
 

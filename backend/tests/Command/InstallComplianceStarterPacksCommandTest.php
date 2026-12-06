@@ -38,7 +38,7 @@ final class InstallComplianceStarterPacksCommandTest extends KernelTestCase
         $repository = $manager->getRepository(Framework::class);
         $nis2 = $repository->find($legacyId);
         self::assertInstanceOf(Framework::class, $nis2);
-        self::assertSame(30, $manager->getRepository(Requirement::class)->count(['framework' => $nis2]));
+        self::assertSame(31, $manager->getRepository(Requirement::class)->count(['framework' => $nis2]));
         $iso = $repository->findOneBy(['name' => 'ISO/IEC 27001', 'version' => '2022']);
         self::assertSame(128, $manager->getRepository(Requirement::class)->count(['framework' => $iso]));
         self::assertInstanceOf(Framework::class, $repository->findOneBy(['name' => 'ISO/IEC 42001', 'version' => '2023']));

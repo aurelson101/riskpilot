@@ -146,15 +146,40 @@ it("offers Gemini models while keeping generation disabled for unsaved changes",
   fireEvent.mouseDown(screen.getByRole("combobox", { name: "Fournisseur IA" }));
   fireEvent.click(await screen.findByRole("option", { name: "Google Gemini" }));
   expect(screen.getByRole("combobox", { name: "Modèle" })).toHaveTextContent(
-    "gemini-3.5-flash-lite",
+    "gemini-4-hydrogen",
   );
   fireEvent.mouseDown(screen.getByRole("combobox", { name: "Modèle" }));
   expect(
     await screen.findByRole("option", { name: "gemini-3.1-flash-lite" }),
   ).toBeInTheDocument();
   expect(
+    screen.getByRole("option", { name: "gemini-4-carbon" }),
+  ).toBeInTheDocument();
+  expect(
     screen.getByRole("option", { name: "gemini-2.5-pro" }),
   ).toBeInTheDocument();
+});
+
+it("offers Anthropic Claude models with a current default", async () => {
+  showPanel();
+  await screen.findByRole("button", { name: "Tester la génération IA" });
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Fournisseur IA" }));
+  fireEvent.click(
+    await screen.findByRole("option", { name: "Anthropic (Claude)" }),
+  );
+  expect(screen.getByRole("combobox", { name: "Modèle" })).toHaveTextContent(
+    "claude-sonnet-5-5",
+  );
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Modèle" }));
+  for (const model of [
+    "claude-opus-5-5",
+    "claude-haiku-5-5",
+    "claude-fable-5-2",
+  ]) {
+    expect(
+      await screen.findByRole("option", { name: model }),
+    ).toBeInTheDocument();
+  }
 });
 
 it("shows the monthly usage and offers no custom endpoint provider", async () => {

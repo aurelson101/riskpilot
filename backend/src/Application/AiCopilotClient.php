@@ -283,6 +283,9 @@ PROMPT;
         if ('GEMINI' === $settings->getProvider()) {
             return $this->askGemini($settings, $key, $system, $history, $question, $metrics);
         }
+        if ('ANTHROPIC' === $settings->getProvider()) {
+            return $this->askAnthropic($settings, $key, $system, $history, $question, $safetyIdentifier, $metrics);
+        }
         if ('OPENAI' === $settings->getProvider()) {
             return $this->askOpenAi($settings, $key, $system, $history, $question, $safetyIdentifier, $metrics);
         }
@@ -327,6 +330,46 @@ PROMPT;
         }
 
         return $this->validatedAnswer($answer);
+    }
+
+    /**
+     * API Messages d'Anthropic : le prompt système est un champ distinct, la conversation doit commencer par un message
+     * utilisateur et alterner les rôles. L'identifiant de sécurité est pseudonymisé comme pour les autres fournisseurs.
+     *
+     * @param list<array{role: 'user'|'assistant', content: string}> $history
+     */
+    private function askAnthropic(AiSettings $settings, string $key, string $system, array $history, string $question, string $safetyIdentifier, AiCallMetrics $metrics): string
+    {
+        $messages = [];
+        foreach ([...$history, ['role' => 'user', 'content' => $question]] as $message) {
+            $last = array_key_last($messages);
+            if (null !== $last && $messages[$last]['role'] === $message['role']) {
+                $messages[$last]['content'] .= "\n\n".$message['content'];
+                continue;
+            }
+            $messages[] = ['role' => $message['role'], 'content' => $message['content']];
+        }
+        if ('user' !== $messages[0]['role']) {
+            array_shift($messages);
+        }
+        $payload = $this->send($settings->getBaseUrl().'/messages', ['x-api-key' => $key, 'anthropic-version' => '2023-06-01'], [
+            'model' => $settings->getModel(),
+            'max_tokens' => self::MAX_OUTPUT_TOKENS,
+            'system' => $system,
+            'messages' => $messages,
+            'metadata' => ['user_id' => $safetyIdentifier],
+        ], $metrics);
+        $metrics->returnedModel = is_string($payload['model'] ?? null) ? $payload['model'] : null;
+        $metrics->inputTokens = $this->tokenCount($payload['usage']['input_tokens'] ?? null);
+        $metrics->outputTokens = $this->tokenCount($payload['usage']['output_tokens'] ?? null);
+        $texts = [];
+        foreach ((array) ($payload['content'] ?? []) as $block) {
+            if (is_array($block) && 'text' === ($block['type'] ?? null) && is_string($block['text'] ?? null)) {
+                $texts[] = $block['text'];
+            }
+        }
+
+        return $this->validatedAnswer(implode('', $texts));
     }
 
     /**

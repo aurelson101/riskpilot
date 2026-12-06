@@ -89,6 +89,26 @@ références vérifiées. Les packs TISAX (questions reformulées, à confirmer 
 l'import CSV du catalogue officiel) et les numérotations d'articles restent à
 valider sur les textes officiels.
 
+Validation sur les textes officiels du 6 décembre 2026 : les packs NIS2
+(2022/2555), AI Act (2024/1689), DORA (2022/2554), CRA (2024/2847) et RGPD
+(2016/679) ont été comparés aux versions françaises publiées sur EUR-Lex. Les
+130 références d'articles (numéros et intitulés) existent et correspondent ; les
+paragraphes cités ont été relus (NIS2 20, 21, 23 ; AI Act 26, 50, 53, 73 ; DORA
+19, 28, 30 ; CRA 13, 14 et annexe I). Corrections : CRA 13.6 et 13.8 (intitulés
+inversés), CRA 24 (« intendants de logiciels ouverts »), AI Act 71 (annexe III)
+et ajout de NIS2 23.4-E (rapport d'avancement) ; une migration applique ces
+intitulés aux installations existantes sans toucher aux lignes déjà modifiées.
+Le pack NIS2 compte maintenant 31 exigences. Non validables ici : ISO/IEC 27001
+et 42001 (normes payantes, structure reprise de la table des matières publique)
+et le catalogue TISAX/VDA ISA (import CSV officiel à faire). Ce contrôle porte
+sur la structure et l'intitulé, pas sur une qualification juridique.
+
+IA : le copilote prend en charge Anthropic (Claude, API Messages) en plus de
+Mistral, OpenAI, Gemini et des modèles auto-hébergés. Listes de modèles mises à
+jour d'après les pages officielles des fournisseurs (OpenAI GPT-6.x, Gemini 4,
+Claude 5.x) ; les anciens modèles restent acceptés pour ne désactiver aucune
+organisation. Les identifiants doivent être confirmés avec votre contrat.
+
 ### Écarts fonctionnels restants pour un GRC multi-réglementaire
 
 - **Notifications** : rappels quotidiens en place ; pas de dépôt direct auprès des autorités.

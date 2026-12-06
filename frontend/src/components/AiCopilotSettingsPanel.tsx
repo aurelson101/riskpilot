@@ -15,7 +15,12 @@ import {
 import axios from "axios";
 import { api } from "../api/client";
 
-type Provider = "MISTRAL" | "OPENAI" | "GEMINI" | "SELF_HOSTED";
+type Provider =
+  | "MISTRAL"
+  | "OPENAI"
+  | "GEMINI"
+  | "ANTHROPIC"
+  | "SELF_HOSTED";
 type AiSettings = {
   provider: Provider;
   baseUrl: string;
@@ -54,10 +59,14 @@ const presets: Record<Provider, Pick<Form, "baseUrl" | "model">> = {
     baseUrl: "https://api.mistral.ai/v1",
     model: "mistral-large-latest",
   },
-  OPENAI: { baseUrl: "https://api.openai.com/v1", model: "gpt-5-mini" },
+  OPENAI: { baseUrl: "https://api.openai.com/v1", model: "gpt-6-luna" },
   GEMINI: {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    model: "gemini-3.5-flash-lite",
+    model: "gemini-4-hydrogen",
+  },
+  ANTHROPIC: {
+    baseUrl: "https://api.anthropic.com/v1",
+    model: "claude-sonnet-5-5",
   },
   SELF_HOSTED: { baseUrl: "", model: "" },
 };
@@ -73,13 +82,31 @@ const providerModels: Record<Provider, readonly string[]> = {
     "ministral-14b-2512",
     "codestral-latest",
   ],
-  OPENAI: ["gpt-5-mini", "gpt-4.1-mini", "gpt-4.1"],
+  OPENAI: [
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
+    "gpt-6.1-terra",
+    "gpt-6-luna",
+    "gpt-5-mini",
+    "gpt-4.1-mini",
+    "gpt-4.1",
+  ],
   GEMINI: [
+    "gemini-4-carbon",
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+    "gemini-3.8-flash",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-2.5-pro",
+  ],
+  ANTHROPIC: [
+    "claude-sonnet-5-5",
+    "claude-opus-5-5",
+    "claude-haiku-5-5",
+    "claude-fable-5-2",
   ],
   SELF_HOSTED: [],
 };
@@ -213,6 +240,7 @@ export function AiCopilotSettingsPanel() {
               <MenuItem value="MISTRAL">Mistral AI</MenuItem>
               <MenuItem value="OPENAI">OpenAI</MenuItem>
               <MenuItem value="GEMINI">Google Gemini</MenuItem>
+              <MenuItem value="ANTHROPIC">Anthropic (Claude)</MenuItem>
               <MenuItem value="SELF_HOSTED">
                 Modèle auto-hébergé (Ollama, vLLM, LiteLLM…)
               </MenuItem>

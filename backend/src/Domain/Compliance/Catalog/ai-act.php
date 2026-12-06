@@ -74,7 +74,7 @@ return [
         ['ART-52', 'Procédure de désignation des modèles à usage général présentant un risque systémique', 'IA à usage général', 'CH-V'],
         ['ART-54', 'Mandataire des fournisseurs de modèles à usage général établis hors de l’Union', 'IA à usage général', 'CH-V'],
         ['ART-56', 'Codes de bonnes pratiques pour les modèles à usage général', 'IA à usage général', 'CH-V'],
-        ['ART-71', 'Base de données de l’UE pour les systèmes à haut risque', 'Conformité', 'CH-III-S5'],
+        ['ART-71', 'Base de données de l’UE pour les systèmes à haut risque énumérés à l’annexe III', 'Conformité', 'CH-III-S5'],
         ['ART-99', 'Sanctions applicables aux violations du règlement', 'Gouvernance', 'CH-I'],
         ['ART-111', 'Dispositions transitoires pour les systèmes et modèles déjà mis sur le marché', 'Gouvernance', 'CH-I'],
         ['ART-113', 'Entrée en vigueur et calendrier d’application échelonné', 'Gouvernance', 'CH-I'],

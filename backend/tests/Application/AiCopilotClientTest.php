@@ -125,6 +125,49 @@ final class AiCopilotClientTest extends TestCase
         (new AiCopilotClient($http, $cipher))->ask($settings, [], 'Help', [], 'fr', 'test-user');
     }
 
+    public function testAnthropicUsesTheMessagesApiWithAMergedAlternatingConversation(): void
+    {
+        $captured = [];
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$captured): MockResponse {
+            $captured = compact('method', 'url', 'options');
+
+            return new MockResponse(json_encode(['model' => 'claude-sonnet-5-5', 'content' => [['type' => 'thinking', 'thinking' => 'x'], ['type' => 'text', 'text' => 'Réponse '], ['type' => 'text', 'text' => 'Claude [1].']], 'usage' => ['input_tokens' => 12, 'output_tokens' => 7]], JSON_THROW_ON_ERROR), ['http_code' => 200]);
+        });
+        $cipher = new SecretCipher('test-secret-at-least-32-characters-long');
+        $settings = new AiSettings(new Organization('Tenant'));
+        $settings->configure('ANTHROPIC', 'https://api.anthropic.com/v1', 'claude-sonnet-5-5', 'MINIMAL', '', true);
+        $settings->setEncryptedApiKey($cipher->encrypt('sk-ant-secret'));
+        $history = [['role' => 'assistant', 'content' => 'Intro orpheline'], ['role' => 'user', 'content' => 'Q1'], ['role' => 'user', 'content' => 'Q1 bis'], ['role' => 'assistant', 'content' => 'R1']];
+
+        $answer = (new AiCopilotClient($http, $cipher))->ask($settings, ['requirementReference' => 'ART-32'], 'Quelles preuves ?', $history, 'fr', 'safety-user-9');
+
+        self::assertSame('Réponse Claude [1].', $answer);
+        self::assertSame('https://api.anthropic.com/v1/messages', $captured['url']);
+        self::assertSame('x-api-key: sk-ant-secret', $captured['options']['normalized_headers']['x-api-key'][0]);
+        self::assertSame('anthropic-version: 2023-06-01', $captured['options']['normalized_headers']['anthropic-version'][0]);
+        self::assertArrayNotHasKey('authorization', $captured['options']['normalized_headers']);
+        $body = json_decode($captured['options']['body'], true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('claude-sonnet-5-5', $body['model']);
+        self::assertIsString($body['system']);
+        self::assertSame('safety-user-9', $body['metadata']['user_id']);
+        self::assertGreaterThan(0, $body['max_tokens']);
+        self::assertSame(['user', 'assistant', 'user'], array_column($body['messages'], 'role'), 'starts with user, roles alternate');
+        self::assertSame("Q1\n\nQ1 bis", $body['messages'][0]['content']);
+        self::assertSame('Quelles preuves ?', $body['messages'][2]['content']);
+    }
+
+    public function testAnthropicRejectsAnAnswerWithoutTextBlocks(): void
+    {
+        $http = new MockHttpClient(new MockResponse(json_encode(['content' => [['type' => 'tool_use', 'name' => 'x']]], JSON_THROW_ON_ERROR)));
+        $cipher = new SecretCipher('test-secret-at-least-32-characters-long');
+        $settings = new AiSettings(new Organization('Tenant'));
+        $settings->configure('ANTHROPIC', 'https://api.anthropic.com/v1', 'claude-sonnet-5-5', 'MINIMAL', '', true);
+        $settings->setEncryptedApiKey($cipher->encrypt('sk-ant-secret'));
+
+        $this->expectException(\RuntimeException::class);
+        (new AiCopilotClient($http, $cipher))->ask($settings, [], 'Help', [], 'fr', 'test-user');
+    }
+
     public function testRiskDraftParsesAConstrainedStructuredResponse(): void
     {
         $http = new MockHttpClient(new MockResponse(json_encode(['output_text' => <<<'JSON'

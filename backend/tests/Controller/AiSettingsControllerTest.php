@@ -137,9 +137,21 @@ final class AiSettingsControllerTest extends WebTestCase
         $client->jsonRequest('PUT', '/api/settings/ai', ['provider' => 'GEMINI', 'apiKey' => 'gemini-test-only', 'enabled' => true]);
         self::assertResponseIsSuccessful();
         $gemini = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame('gemini-3.5-flash-lite', $gemini['model']);
+        self::assertSame('gemini-4-hydrogen', $gemini['model']);
         self::assertTrue($gemini['apiKeyConfigured']);
         self::assertArrayNotHasKey('apiKey', $gemini);
+        $client->jsonRequest('PUT', '/api/settings/ai', ['provider' => 'ANTHROPIC', 'apiKey' => 'sk-ant-test-only', 'enabled' => true]);
+        self::assertResponseIsSuccessful();
+        $anthropic = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('claude-sonnet-5-5', $anthropic['model']);
+        self::assertSame('https://api.anthropic.com/v1', $anthropic['baseUrl']);
+        self::assertTrue($anthropic['apiKeyConfigured']);
+        $client->jsonRequest('PUT', '/api/settings/ai', ['provider' => 'ANTHROPIC', 'model' => 'claude-inconnu', 'enabled' => false]);
+        self::assertResponseStatusCodeSame(422);
+        foreach (['claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'] as $model) {
+            $client->jsonRequest('PUT', '/api/settings/ai', ['provider' => 'ANTHROPIC', 'model' => $model, 'enabled' => true]);
+            self::assertResponseIsSuccessful();
+        }
         foreach (['OPENAI', 'MISTRAL'] as $provider) {
             $client->jsonRequest('PUT', '/api/settings/ai', ['provider' => $provider, 'enabled' => true]);
             self::assertResponseStatusCodeSame(422);

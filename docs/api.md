@@ -94,8 +94,8 @@ SCIM 2.0 (`/api/scim/v2`, clé de service avec la portée `scim:write`, en `Auth
 
 ## Copilote IA et brouillon de risque
 
-`PUT /api/settings/ai` n'accepte que les fournisseurs `MISTRAL`, `OPENAI` et
-`GEMINI`, sur leur URL officielle, et uniquement les modèles de la liste blanche
+`PUT /api/settings/ai` n'accepte que les fournisseurs `MISTRAL`, `OPENAI`, `GEMINI` et
+`ANTHROPIC` (API Messages), sur leur URL officielle, et uniquement les modèles de la liste blanche
 serveur (`AiSettingsController::MODELS`, renvoyée dans le champ `models`). Il
 accepte aussi `monthlyTokenBudget`, `dailyCallLimit` et `acknowledgeTerms` ;
 l'activation exige l'acquittement préalable de l'avis d'usage IA.

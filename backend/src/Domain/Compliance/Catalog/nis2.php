@@ -35,6 +35,7 @@ return [
         ['ART-23.1', 'Notification au CSIRT ou à l’autorité compétente de tout incident ayant un impact significatif', 'Notification', 'ART-23'],
         ['ART-23.2', 'Information des destinataires des services susceptibles d’être affectés par une cybermenace importante', 'Notification', 'ART-23'],
         ['ART-23.3', 'Qualification d’un incident comme significatif (perturbation grave ou préjudice important)', 'Notification', 'ART-23'],
+        ['ART-23.4-E', 'Rapport d’avancement puis rapport final dans le mois suivant le traitement, si l’incident est toujours en cours', 'Notification', 'ART-23'],
         ['ART-24', 'Recours aux schémas européens de certification de cybersécurité lorsqu’ils sont exigés', 'Assurance'],
         ['ART-27', 'Communication des informations d’enregistrement de l’entité à l’autorité et mise à jour des changements', 'Gouvernance'],
         ['ART-29', 'Échange volontaire d’informations sur la cybersécurité entre entités', 'Résilience'],
