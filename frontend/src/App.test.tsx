@@ -214,7 +214,9 @@ describe("App", () => {
       "aria-expanded",
       "false",
     );
-    expect(screen.queryByText("Indicateurs")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText("Indicateurs")).not.toBeInTheDocument(),
+    );
     expect(screen.getByText("Tableau de bord NIS2")).toBeInTheDocument();
     expect(screen.getByText("Tiers et fournisseurs")).toBeInTheDocument();
     expect(screen.getByText("Incidents et continuité")).toBeInTheDocument();
