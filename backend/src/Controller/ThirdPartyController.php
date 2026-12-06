@@ -13,11 +13,12 @@ use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 
 final readonly class ThirdPartyController
 {
-    public function __construct(private ThirdPartyRepository $thirdParties, private UserRepository $users, private CurrentUser $currentUser, private EntityManagerInterface $entityManager)
+    public function __construct(private ThirdPartyRepository $thirdParties, private UserRepository $users, private CurrentUser $currentUser, private EntityManagerInterface $entityManager, private RateLimiterFactoryInterface $supplierQuestionnaireLimiter)
     {
     }
 
@@ -125,8 +126,11 @@ final readonly class ThirdPartyController
     }
 
     #[Route('/api/public/supplier-assessments/{token}', methods: ['GET'])]
-    public function publicForm(string $token): JsonResponse
+    public function publicForm(string $token, Request $request): JsonResponse
     {
+        if ($limited = $this->tooManyPublicRequests($request)) {
+            return $limited;
+        }
         if (1 !== preg_match('/^[a-fA-F0-9]{64}$/D', $token)) {
             return $this->noCache($this->notFound());
         }
@@ -141,6 +145,9 @@ final readonly class ThirdPartyController
     #[Route('/api/public/supplier-assessments/{token}', methods: ['POST'])]
     public function publicSubmit(string $token, Request $request): JsonResponse
     {
+        if ($limited = $this->tooManyPublicRequests($request)) {
+            return $limited;
+        }
         if (1 !== preg_match('/^[a-fA-F0-9]{64}$/D', $token)) {
             return $this->noCache($this->notFound());
         }
@@ -179,6 +186,17 @@ final readonly class ThirdPartyController
         }
 
         return $this->noCache(new JsonResponse(['status' => $assessment->getStatus(), 'submittedAt' => $assessment->getSubmittedAt()?->format(DATE_ATOM)]));
+    }
+
+    /** Limite les accès anonymes aux questionnaires fournisseurs, par adresse, pour borner l'énumération et le bourrage de réponses. */
+    private function tooManyPublicRequests(Request $request): ?JsonResponse
+    {
+        $limit = $this->supplierQuestionnaireLimiter->create($request->getClientIp() ?? 'unknown')->consume();
+        if ($limit->isAccepted()) {
+            return null;
+        }
+
+        return $this->noCache(new JsonResponse(['code' => 'TOO_MANY_ATTEMPTS', 'message' => 'Trop de tentatives. Réessayez dans une minute.'], 429, ['Retry-After' => (string) max(1, $limit->getRetryAfter()->getTimestamp() - time())]));
     }
 
     private function save(?ThirdParty $item, Request $request): JsonResponse

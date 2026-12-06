@@ -66,6 +66,20 @@ Candidats pour la suite : module de préparation d'audit, score de fiabilité de
 contrôles, bibliothèques CRA↔ISO 27001 déjà couvertes par les correspondances
 suggérées.
 
+Complément du 6 décembre 2026 (préparation NIS2, ISO 27001, AI Act) : le pack
+NIS2 passe de 18 à 30 exigences (qualification de l'entité, art. 20.1/20.2,
+21.1, 21.4, 23.1 à 23.3, 24, 27, 29, 30), le pack AI Act de 53 à 69 (art. 8,
+21 à 24, 26.8, 26.9, 26.12, 44, 52, 54, 56, 71, 99, 111, 113) et ISO 27001 reçoit
+deux exigences d'amendement 1:2024 (changement climatique, clauses 4.1 et 4.2).
+Une suite de 186 contrôles de couverture (`RegulatoryReadinessTest`) verrouille
+les 93 mesures de l'annexe A, les clauses 4 à 10 et les références NIS2 et AI Act
+clés. Les installations existantes reçoivent les nouvelles exigences par la
+commande d'installation des packs, sans réécrire l'existant. Les endpoints
+publics des questionnaires fournisseurs sont désormais limités à 30 requêtes par
+minute et par adresse. Limites : numérotation des articles à confirmer sur les
+textes officiels, calendrier d'application de l'AI Act susceptible d'évoluer ;
+préparation à la conformité, pas une certification ni un avis juridique.
+
 ### Écarts fonctionnels restants pour un GRC multi-réglementaire
 
 - **Notifications** : rappels quotidiens en place ; pas de dépôt direct auprès des autorités.

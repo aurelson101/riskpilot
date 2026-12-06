@@ -25,6 +25,8 @@ final class ThirdPartyControllerTest extends WebTestCase
     {
         $this->client = self::createClient();
         $this->client->disableReboot();
+        // Chaque test a sa propre adresse : le budget du limiteur public est stocké hors du processus de test.
+        $this->client->setServerParameter('REMOTE_ADDR', '198.51.100.'.random_int(1, 254));
         $manager = self::getContainer()->get(EntityManagerInterface::class);
         $metadata = $manager->getMetadataFactory()->getAllMetadata();
         $tool = new SchemaTool($manager);
@@ -39,6 +41,24 @@ final class ThirdPartyControllerTest extends WebTestCase
             $manager->persist($entity);
         } $manager->flush();
         $this->tokens = self::getContainer()->get(JWTTokenManagerInterface::class);
+    }
+
+    public function testPublicQuestionnaireEndpointsAreRateLimitedPerAddress(): void
+    {
+        $this->client->setServerParameter('REMOTE_ADDR', '203.0.113.'.random_int(1, 126));
+        $token = str_repeat('ab', 32);
+        for ($i = 1; $i <= 30; ++$i) {
+            $this->client->request('GET', '/api/public/supplier-assessments/'.$token);
+            self::assertResponseStatusCodeSame(404, 'request '.$i);
+        }
+        $this->client->request('GET', '/api/public/supplier-assessments/'.$token);
+        self::assertResponseStatusCodeSame(429);
+        self::assertNotEmpty($this->client->getResponse()->headers->get('Retry-After'));
+        $this->client->jsonRequest('POST', '/api/public/supplier-assessments/'.$token, ['responses' => []]);
+        self::assertResponseStatusCodeSame(429);
+        $this->client->setServerParameter('REMOTE_ADDR', '203.0.113.'.random_int(128, 254));
+        $this->client->request('GET', '/api/public/supplier-assessments/'.$token);
+        self::assertResponseStatusCodeSame(404, 'another address keeps its own budget');
     }
 
     public function testSupplierQuestionnairePortalAndReview(): void

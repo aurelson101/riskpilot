@@ -135,5 +135,7 @@ return [
         ['A.8.32', 'Gestion des changements', 'Mesures technologiques', 'ANNEX-A'],
         ['A.8.33', 'Informations de test', 'Mesures technologiques', 'ANNEX-A'],
         ['A.8.34', 'Protection des systèmes durant les tests d’audit', 'Mesures technologiques', 'ANNEX-A'],
+        ['CLAUSE-4.1-CLIMAT', 'Déterminer si le changement climatique est un enjeu pertinent pour le SMSI (amendement 1:2024)', 'SMSI', 'CLAUSE-4.1'],
+        ['CLAUSE-4.2-CLIMAT', 'Déterminer si des parties intéressées exigent une prise en compte du climat (amendement 1:2024)', 'SMSI', 'CLAUSE-4.2'],
     ],
 ];
