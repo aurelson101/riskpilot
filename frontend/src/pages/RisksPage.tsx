@@ -70,6 +70,7 @@ type RiskForm = {
   treatmentDecision: string;
   status: string;
   reviewDate: string | null;
+  targetTreatmentDate: string | null;
 };
 const emptyForm: RiskForm = {
   title: "",
@@ -93,6 +94,7 @@ const emptyForm: RiskForm = {
   treatmentDecision: "REDUCE",
   status: "DRAFT",
   reviewDate: null,
+  targetTreatmentDate: null,
 };
 
 function scoreLevel(
@@ -212,6 +214,7 @@ export function RisksPage() {
       treatmentDecision: risk.treatmentDecision,
       status: risk.status,
       reviewDate: risk.reviewDate,
+      targetTreatmentDate: risk.targetTreatmentDate,
     });
     setError("");
     setDialogOpen(true);
@@ -301,7 +304,22 @@ export function RisksPage() {
                   <TableCell>
                     <ScoreChip score={risk.residualRiskScore} />
                   </TableCell>
-                  <TableCell>{risk.treatmentDecision}</TableCell>
+                  <TableCell>
+                    {risk.treatmentDecision}
+                    {risk.targetTreatmentDate && (
+                      <Typography
+                        display="block"
+                        variant="caption"
+                        color={
+                          risk.treatmentOverdue ? "error" : "text.secondary"
+                        }
+                      >
+                        {risk.treatmentOverdue
+                          ? `Traitement en retard · ${risk.targetTreatmentDate}`
+                          : risk.targetTreatmentDate}
+                      </Typography>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <Chip
                       size="small"
@@ -597,6 +615,16 @@ export function RisksPage() {
                 slotProps={{ inputLabel: { shrink: true } }}
                 value={form.reviewDate ?? ""}
                 onChange={(e) => update("reviewDate", e.target.value || null)}
+              />
+              <TextField
+                type="date"
+                label="Échéance de traitement"
+                helperText="Date visée pour que le traitement décidé soit effectif."
+                slotProps={{ inputLabel: { shrink: true } }}
+                value={form.targetTreatmentDate ?? ""}
+                onChange={(e) =>
+                  update("targetTreatmentDate", e.target.value || null)
+                }
               />
             </Stack>
           </DialogContent>

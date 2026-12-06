@@ -174,6 +174,7 @@ final class ApiResponseFactory
             'currentLikelihood' => $risk->getCurrentLikelihood(), 'currentImpact' => $risk->getCurrentImpact(), 'currentRiskScore' => $risk->getCurrentRiskScore(),
             'residualLikelihood' => $risk->getResidualLikelihood(), 'residualImpact' => $risk->getResidualImpact(), 'residualRiskScore' => $risk->getResidualRiskScore(),
             'treatmentDecision' => $risk->getTreatmentDecision(), 'status' => $risk->getStatus(), 'reviewDate' => $risk->getReviewDate()?->format('Y-m-d'),
+            'targetTreatmentDate' => $risk->getTargetTreatmentDate()?->format('Y-m-d'), 'treatmentOverdue' => $risk->isTreatmentOverdue(new \DateTimeImmutable('today')),
             'aiAssisted' => null !== $risk->getAiInteraction(),
             'createdAt' => $risk->getCreatedAt()->format(DATE_ATOM), 'updatedAt' => $risk->getUpdatedAt()->format(DATE_ATOM),
         ];

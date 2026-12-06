@@ -773,6 +773,12 @@ const pairs: Array<[fr: string, en: string]> = [
     "Create a SoA from an active repository. Its requirements will be added automatically.",
   ],
   ["Date de révision", "Review date"],
+  ["Échéance de traitement", "Treatment due date"],
+  [
+    "Date visée pour que le traitement décidé soit effectif.",
+    "Target date for the decided treatment to take effect.",
+  ],
+  ["Traitement en retard", "Treatment overdue"],
   ["Demander une acceptation", "Request acceptance"],
   ["Destinataire du test", "Test recipient"],
   ["Destinataires", "Recipients"],

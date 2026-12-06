@@ -319,6 +319,7 @@ export function GlobalCopilotDialog({
           treatmentDecision: "REDUCE",
           status: "DRAFT",
           reviewDate: null,
+          targetTreatmentDate: null,
         })
       ).data,
     onSuccess: async (created) => {

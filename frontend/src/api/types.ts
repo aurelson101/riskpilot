@@ -49,6 +49,8 @@ export interface RiskScenario {
   treatmentDecision: string;
   status: string;
   reviewDate: string | null;
+  targetTreatmentDate: string | null;
+  treatmentOverdue: boolean;
 }
 
 export interface RiskGovernancePolicy {

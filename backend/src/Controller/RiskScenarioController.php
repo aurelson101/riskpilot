@@ -113,7 +113,8 @@ final readonly class RiskScenarioController
         $risk ??= new RiskScenario($input->title, $actor->getOrganization(), $scope, $asset, $threat, $owner);
         $risk->setTitle($input->title)->setDescription($input->description)->configureGovernance($input->family, $input->analysisMethod, $input->strategic, $methodData)->setScope($scope)->setAsset($asset)->setThreat($threat)->setRiskOwner($owner)->replaceVulnerabilities($vulnerabilities)->replaceCurrentControls($controls)
             ->setEvaluations($input->likelihood, $input->impact, $this->calculation->score($input->likelihood, $input->impact), $input->currentLikelihood, $input->currentImpact, $this->calculation->score($input->currentLikelihood, $input->currentImpact), $input->residualLikelihood, $input->residualImpact, $this->calculation->score($input->residualLikelihood, $input->residualImpact))
-            ->setTreatmentDecision($input->treatmentDecision)->setStatus($input->status)->setReviewDate(null === $input->reviewDate ? null : new \DateTimeImmutable($input->reviewDate));
+            ->setTreatmentDecision($input->treatmentDecision)->setStatus($input->status)->setReviewDate(null === $input->reviewDate ? null : new \DateTimeImmutable($input->reviewDate))
+            ->setTargetTreatmentDate(null === $input->targetTreatmentDate ? null : new \DateTimeImmutable($input->targetTreatmentDate));
         $this->entityManager->persist($risk);
         if ($created && $risk->getGrossRiskScore() > $actor->getOrganization()->getRiskThresholds()['highMax']) {
             $this->notifications->notifyLocalized($owner, 'CRITICAL_RISK_CREATED', [$risk->getTitle(), $risk->getGrossRiskScore()], '/risks');

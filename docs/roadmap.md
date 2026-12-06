@@ -39,6 +39,12 @@ produit. Les critères ci-dessous sont des travaux à réaliser, pas des livrais
 10. **P2 — IA gouvernée** : mesurer la qualité FR/EN et la couverture des assistants,
     garder consentement, contrôle tenant/RBAC et confirmation humaine avant écriture.
 
+## Veille un outil GRC open source du 2026-12-06
+
+- **Livré** : échéance cible de traitement des scénarios de risque, avec mise en évidence des traitements en retard.
+- **P1 — Sécurité** : refuser les adresses privées/loopback pour les connecteurs sortants (SSRF) et vérifier la portée des répondants tiers (exigences non assignées).
+- **P2** : progression moyenne des plans d'action, filtres de widgets du tableau de bord, option de réinitialisation des statuts lors de la création d'une évaluation depuis une base.
+
 ## Ajouts du 2026-11-21
 
 - **Livré** : packs AI Act, DORA et CRA ; qualification AI Act des systèmes d'IA ; registre des notifications DORA/CRA/AI Act avec échéances ; inventaire de produits CRA ; registre des accords TIC DORA ; provisioning SCIM 2.0 ; correction du test de délégation dépendant de la date.

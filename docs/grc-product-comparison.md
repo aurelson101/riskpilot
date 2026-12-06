@@ -52,6 +52,20 @@ séparée, rappels d'échéances DORA/CRA/AI Act et banc d'évaluation du copilo
 
 Mise à jour : SAML 2.0 (vérification de signature en mode strict, recette réelle avec Keycloak 26 le même jour), rattachement des comptes SCIM par `externalId`, journalisation SCIM dans l'audit scellé, fournisseur IA auto-hébergé (Ollama, vLLM, LiteLLM…) et contexte réglementaire du copilote.
 
+Veille un outil GRC open source du 6 décembre 2026 (versions 4.1.3 à 4.4.0, notes de
+version publiques ; aucun code ni catalogue tiers repris) : la **date cible de
+traitement** des scénarios de risque est ajoutée (champ `targetTreatmentDate`,
+formulaire « Échéance de traitement », mention « Traitement en retard » dans le
+registre et indicateur `treatmentOverdue` dans l'API ; un risque accepté, clos ou
+archivé n'est jamais en retard). Points relevés mais non repris : l'exigence
+`email_verified` en OIDC ne s'applique pas, RiskPilot rattachant les comptes par
+`sub` et non par email ; la protection des connecteurs contre les adresses
+privées (SSRF), le retrait de l'accès des répondants tiers aux exigences non
+assignées et la progression moyenne des plans d'action restent à évaluer.
+Candidats pour la suite : module de préparation d'audit, score de fiabilité des
+contrôles, bibliothèques CRA↔ISO 27001 déjà couvertes par les correspondances
+suggérées.
+
 ### Écarts fonctionnels restants pour un GRC multi-réglementaire
 
 - **Notifications** : rappels quotidiens en place ; pas de dépôt direct auprès des autorités.

@@ -213,6 +213,7 @@ final readonly class ServiceApiController
             'residualRiskScore' => $risk->getResidualRiskScore(),
             'treatmentDecision' => $risk->getTreatmentDecision(),
             'reviewDate' => $risk->getReviewDate()?->format('Y-m-d'),
+            'targetTreatmentDate' => $risk->getTargetTreatmentDate()?->format('Y-m-d'),
             'scope' => ['id' => $risk->getScope()->getId(), 'name' => $risk->getScope()->getName()],
             'owner' => $this->owner($risk->getRiskOwner()),
             'updatedAt' => $risk->getUpdatedAt()->format(DATE_ATOM),

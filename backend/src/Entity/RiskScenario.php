@@ -50,6 +50,7 @@ class RiskScenario
     #[ORM\Column(length: 20)] private string $treatmentDecision = 'REDUCE';
     #[ORM\Column(length: 30)] private string $status = 'DRAFT';
     #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $reviewDate = null;
+    #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $targetTreatmentDate = null;
     #[ORM\Column] private \DateTimeImmutable $createdAt;
     #[ORM\Column] private \DateTimeImmutable $updatedAt;
     public function __construct(string $title, Organization $organization, Scope $scope, Asset $asset, Threat $threat, User $riskOwner)
@@ -319,6 +320,27 @@ class RiskScenario
         $this->reviewDate = $date;
 
         return $this;
+    }
+
+    public function getTargetTreatmentDate(): ?\DateTimeImmutable
+    {
+        return $this->targetTreatmentDate;
+    }
+
+    /** Échéance visée pour que le traitement décidé soit effectif (distincte de la date de revue du risque). */
+    public function setTargetTreatmentDate(?\DateTimeImmutable $date): self
+    {
+        $this->targetTreatmentDate = $date;
+
+        return $this;
+    }
+
+    /** Un traitement en retard : échéance dépassée alors que le risque n'est ni accepté, ni clos, ni archivé. */
+    public function isTreatmentOverdue(\DateTimeImmutable $today): bool
+    {
+        return null !== $this->targetTreatmentDate
+            && !in_array($this->status, ['ACCEPTED', 'CLOSED', 'ARCHIVED'], true)
+            && $this->targetTreatmentDate->format('Y-m-d') < $today->format('Y-m-d');
     }
 
     public function getCreatedAt(): \DateTimeImmutable
