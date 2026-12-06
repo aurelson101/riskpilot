@@ -59,8 +59,8 @@ formulaire « Échéance de traitement », mention « Traitement en retard » da
 registre et indicateur `treatmentOverdue` dans l'API ; un risque accepté, clos ou
 archivé n'est jamais en retard). Points relevés mais non repris : l'exigence
 `email_verified` en OIDC ne s'applique pas, RiskPilot rattachant les comptes par
-`sub` et non par email ; la protection des connecteurs contre les adresses
-privées (SSRF), le retrait de l'accès des répondants tiers aux exigences non
+`sub` et non par email ; la protection contre les adresses privées (SSRF),
+vérifiée comme déjà en place pour les appels sortants (voir la roadmap) ; le retrait de l'accès des répondants tiers aux exigences non
 assignées et la progression moyenne des plans d'action restent à évaluer.
 Candidats pour la suite : module de préparation d'audit, score de fiabilité des
 contrôles, bibliothèques CRA↔ISO 27001 déjà couvertes par les correspondances

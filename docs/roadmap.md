@@ -42,7 +42,8 @@ produit. Les critères ci-dessous sont des travaux à réaliser, pas des livrais
 ## Veille un outil GRC open source du 2026-12-06
 
 - **Livré** : échéance cible de traitement des scénarios de risque, avec mise en évidence des traitements en retard.
-- **P1 — Sécurité** : refuser les adresses privées/loopback pour les connecteurs sortants (SSRF) et vérifier la portée des répondants tiers (exigences non assignées).
+- **Vérifié, aucun écart** : protection SSRF des appels sortants déjà en place (OIDC via `NoPrivateNetworkHttpClient`, qui contrôle l'IP résolue et couvre le DNS rebinding ; hôtes Gmail/Graph fixes ; IA auto-hébergée limitée à la liste de l'exploitant).
+- **P1 — Sécurité** : vérifier la portée des répondants tiers (exigences non assignées).
 - **P2** : progression moyenne des plans d'action, filtres de widgets du tableau de bord, option de réinitialisation des statuts lors de la création d'une évaluation depuis une base.
 
 ## Ajouts du 2026-11-21
