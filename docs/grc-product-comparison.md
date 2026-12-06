@@ -80,7 +80,7 @@ minute et par adresse. Limites : numérotation des articles à confirmer sur les
 textes officiels, calendrier d'application de l'AI Act susceptible d'évoluer ;
 préparation à la conformité, pas une certification ni un avis juridique.
 
-Finalisation des packs du 6 décembre 2026 : RGPD de 11 à 41 exigences (principes
+Finalisation des packs du 6 décembre 2026 : RGPD de 11 à 43 exigences (principes
 de l'art. 5, consentement, données sensibles, détail des droits 13 à 22,
 notification des violations, DPO, transferts), DORA de 31 à 41 (art. 4, 15, 20,
 22, 23, 27, 28.4, 28.7, 30.2, 30.3) et CRA de 40 à 49 (art. 15, 18, 19, 20, 24,
