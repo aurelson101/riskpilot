@@ -16,6 +16,7 @@ import { useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../auth/useAuth";
 import { hasAnyRole } from "../auth/roles";
+import { enumLabel } from "../i18n/enumLabel";
 type Analysis = {
   id: number;
   key: string;
@@ -224,7 +225,7 @@ export function AnalysisWorkspacePage() {
                     sx={{ mt: 1, minWidth: { sm: 220 } }}
                   />
                 </div>
-                <Chip label={a.status} />
+                <Chip label={enumLabel(a.status)} />
               </Stack>
             </CardContent>
           </Card>
@@ -264,14 +265,14 @@ export function AnalysisWorkspacePage() {
                 {canApprove &&
                   selectedAnalysis.status === "IN_REVIEW" &&
                   selectedAnalysis.createdById !== user?.id && (
-                  <Button
-                    variant="contained"
-                    disabled={approve.isPending}
-                    onClick={() => approve.mutate(selectedAnalysis.id)}
-                  >
-                    Approuver la baseline
-                  </Button>
-                )}
+                    <Button
+                      variant="contained"
+                      disabled={approve.isPending}
+                      onClick={() => approve.mutate(selectedAnalysis.id)}
+                    >
+                      Approuver la baseline
+                    </Button>
+                  )}
                 {selectedAnalysis.status === "APPROVED" && (
                   <Chip color="success" label="Baseline approuvée" />
                 )}

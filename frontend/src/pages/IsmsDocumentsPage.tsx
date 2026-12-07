@@ -56,6 +56,7 @@ import {
   summarizeDocuments,
   type MandatoryChecklist,
 } from "./ismsDocuments";
+import { enumLabel } from "../i18n/enumLabel";
 
 const categories = [
   "Politique",
@@ -782,7 +783,7 @@ export function IsmsDocumentsPage() {
                   <Box>
                     <Typography>{person(entry.user)}</Typography>
                     <Typography variant="caption">
-                      {entry.user.email} · {entry.permission}
+                      {entry.user.email} · {enumLabel(entry.permission)}
                     </Typography>
                   </Box>
                   {current.permissions.manage && (

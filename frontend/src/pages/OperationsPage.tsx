@@ -31,6 +31,7 @@ import type { User } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { hasAnyRole } from "../auth/roles";
 import { RecordDetails } from "../components/RecordDetails";
+import { enumLabel } from "../i18n/enumLabel";
 
 type RecordType =
   | "TASK"
@@ -430,7 +431,7 @@ export function OperationsPage() {
                     </div>
                     <Chip
                       color={item.overdue ? "error" : "default"}
-                      label={`${item.priority} · ${item.status}`}
+                      label={`${enumLabel(item.priority)} · ${enumLabel(item.status)}`}
                     />
                   </Stack>
                 </CardContent>
@@ -493,7 +494,7 @@ export function OperationsPage() {
                     >
                       <Typography fontWeight={750}>{item.title}</Typography>
                       <Chip
-                        label={item.status}
+                        label={enumLabel(item.status)}
                         color={progress?.atRisk ? "warning" : "default"}
                       />
                     </Stack>

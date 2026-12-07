@@ -31,6 +31,7 @@ import type {
 } from "../../api/types";
 import { useAuth } from "../../auth/useAuth";
 import { RequirementMappingsPanel } from "./RequirementMappingsPanel";
+import { enumLabel } from "../../i18n/enumLabel";
 
 export function ComplianceGovernancePanel() {
   const { user } = useAuth();
@@ -162,7 +163,7 @@ export function ComplianceGovernancePanel() {
                   <Typography fontWeight={750}>{item.title}</Typography>
                   <Chip
                     size="small"
-                    label={`${item.status} · v${item.version}`}
+                    label={`${enumLabel(item.status)} · v${item.version}`}
                     color={item.status === "APPROVED" ? "success" : "default"}
                   />
                 </Stack>

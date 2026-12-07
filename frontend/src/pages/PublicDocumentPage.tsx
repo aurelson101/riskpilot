@@ -20,6 +20,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
+import { enumLabel } from "../i18n/enumLabel";
 
 interface SharedDocument {
   title: string;
@@ -139,7 +140,7 @@ export function PublicDocumentPage() {
               </Typography>
               <Stack direction="row" gap={1} flexWrap="wrap" my={2}>
                 <Chip label={document.category} color="primary" />
-                <Chip label={document.classification} />
+                <Chip label={enumLabel(document.classification)} />
                 <Chip label={`Version ${document.version}`} />
               </Stack>
               <Typography variant="caption" color="text.secondary">

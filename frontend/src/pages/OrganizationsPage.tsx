@@ -26,6 +26,7 @@ import { api } from "../api/client";
 import type { Organization } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useConfirmation } from "../components/confirmation-context";
+import { enumLabel } from "../i18n/enumLabel";
 
 type Form = {
   name: string;
@@ -149,7 +150,7 @@ export function OrganizationsPage() {
                     <Chip
                       size="small"
                       color={item.status === "ACTIVE" ? "success" : "default"}
-                      label={item.status}
+                      label={enumLabel(item.status)}
                     />
                   </TableCell>
                   <TableCell>

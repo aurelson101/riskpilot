@@ -28,6 +28,7 @@ import { api } from "../api/client";
 import type { Asset, Scope, Threat, User } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useLocation, useNavigate } from "react-router-dom";
+import { enumLabel } from "../i18n/enumLabel";
 
 type Message = {
   role: "user" | "assistant";
@@ -850,7 +851,10 @@ export function GlobalCopilotDialog({
                               <Typography fontWeight={700}>
                                 {index + 1}. {priority.title}
                               </Typography>
-                              <Chip size="small" label={priority.priority} />
+                              <Chip
+                                size="small"
+                                label={enumLabel(priority.priority)}
+                              />
                             </Stack>
                             <Typography color="text.secondary">
                               {priority.rationale}

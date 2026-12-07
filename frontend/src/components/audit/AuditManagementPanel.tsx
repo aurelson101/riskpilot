@@ -22,6 +22,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../../api/client";
 import type { User } from "../../api/types";
 import { useAuth } from "../../auth/useAuth";
+import { enumLabel } from "../../i18n/enumLabel";
 
 type Program = {
   id: number;
@@ -153,7 +154,7 @@ export function AuditManagementPanel() {
               <Stack spacing={1}>
                 <Stack direction="row" justifyContent="space-between">
                   <Typography fontWeight={750}>{program.title}</Typography>
-                  <Chip size="small" label={program.status} />
+                  <Chip size="small" label={enumLabel(program.status)} />
                 </Stack>
                 <Typography variant="body2">
                   {program.year} · {program.owner.name}

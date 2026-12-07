@@ -35,6 +35,7 @@ import type {
 } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
+import { enumLabel } from "../i18n/enumLabel";
 
 function errorMessage(error: unknown) {
   return axios.isAxiosError<{ message?: string }>(error)
@@ -288,7 +289,7 @@ export function RiskGovernancePanel({ risks }: { risks: RiskScenario[] }) {
                       </Box>
                       <Stack direction="row" gap={1} alignItems="center">
                         <Chip
-                          label={item.status}
+                          label={enumLabel(item.status)}
                           color={
                             item.status === "APPROVED"
                               ? "success"
@@ -357,7 +358,7 @@ export function RiskGovernancePanel({ risks }: { risks: RiskScenario[] }) {
                         <Typography fontWeight={700}>
                           {campaign.title}
                         </Typography>
-                        <Chip size="small" label={campaign.status} />
+                        <Chip size="small" label={enumLabel(campaign.status)} />
                       </Stack>
                       <LinearProgress
                         aria-label={`Progression ${campaign.title} : ${
@@ -601,7 +602,7 @@ function GovernanceDialog({
                   required
                   type="date"
                   label="Expiration"
-                    slotProps={{ inputLabel: { shrink: true } }}
+                  slotProps={{ inputLabel: { shrink: true } }}
                   onChange={(event) => update("expiresAt", event.target.value)}
                 />
                 <TextField
@@ -640,7 +641,7 @@ function GovernanceDialog({
                     fullWidth
                     type="date"
                     label="Échéance"
-                  slotProps={{ inputLabel: { shrink: true } }}
+                    slotProps={{ inputLabel: { shrink: true } }}
                     onChange={(event) => update("dueAt", event.target.value)}
                   />
                 </Stack>

@@ -16,6 +16,7 @@ import {
 import { useState } from "react";
 import { api } from "../api/client";
 import type { RiskLevel, RiskMatrix } from "../api/types";
+import { enumLabel } from "../i18n/enumLabel";
 
 const colors: Record<RiskLevel, string> = {
   LOW: "#43a047",
@@ -195,7 +196,9 @@ export function RiskMatrixPage() {
                       sx={{ p: 1.5, bgcolor: "#f4f7fb", borderRadius: 1 }}
                     >
                       <Typography fontWeight={650}>{risk.title}</Typography>
-                      <Typography variant="caption">{risk.status}</Typography>
+                      <Typography variant="caption">
+                        {enumLabel(risk.status)}
+                      </Typography>
                     </Box>
                   ))
                 )}

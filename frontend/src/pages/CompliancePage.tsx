@@ -56,6 +56,7 @@ import { buildComplianceSummary } from "./complianceSummary";
 import { FrameworkImportDialog } from "../components/compliance/FrameworkImportDialog";
 import { TisaxPanel } from "../components/compliance/TisaxPanel";
 import { isTisaxAssessment } from "../components/compliance/tisax";
+import { enumLabel } from "../i18n/enumLabel";
 
 const complianceLabels: Record<ComplianceResult["complianceStatus"], string> = {
   COMPLIANT: "Conforme",
@@ -102,7 +103,9 @@ export function CompliancePage() {
   const [tab, setTab] = useState(0);
   const [importDialog, setImportDialog] = useState(false);
   const [frameworkExportError, setFrameworkExportError] = useState(false);
-  const [frameworkExportId, setFrameworkExportId] = useState<number | null>(null);
+  const [frameworkExportId, setFrameworkExportId] = useState<number | null>(
+    null,
+  );
   const [selectedAssessment, setSelectedAssessment] = useState<number | null>(
     null,
   );
@@ -336,53 +339,104 @@ export function CompliancePage() {
       {tab === 1 && (
         <Card variant="outlined">
           <CardContent>
-            {user?.roles.some(role => ["ROLE_ADMIN", "ROLE_SUPER_ADMIN"].includes(role)) && <Button sx={{ mb: 2 }} variant="outlined" onClick={() => setImportDialog(true)}>{user.locale === "en" ? "Import a CSV framework" : "Importer un référentiel CSV"}</Button>}
-            <FrameworkImportDialog open={importDialog} onClose={() => setImportDialog(false)} onImported={() => { void client.invalidateQueries({ queryKey: ["frameworks"] }); }} />
+            {user?.roles.some((role) =>
+              ["ROLE_ADMIN", "ROLE_SUPER_ADMIN"].includes(role),
+            ) && (
+              <Button
+                sx={{ mb: 2 }}
+                variant="outlined"
+                onClick={() => setImportDialog(true)}
+              >
+                {user.locale === "en"
+                  ? "Import a CSV framework"
+                  : "Importer un référentiel CSV"}
+              </Button>
+            )}
+            <FrameworkImportDialog
+              open={importDialog}
+              onClose={() => setImportDialog(false)}
+              onImported={() => {
+                void client.invalidateQueries({ queryKey: ["frameworks"] });
+              }}
+            />
             <TableContainer>
-            <Table aria-label="Référentiels">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Référentiel</TableCell>
-                  <TableCell>Éditeur</TableCell>
-                  <TableCell>Exigences</TableCell>
-                  <TableCell>Statut</TableCell>
-                  <TableCell>{user?.locale === "en" ? "Reusable CSV" : "CSV réutilisable"}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {frameworks.data?.map((framework) => (
-                  <TableRow key={framework.id}>
+              <Table aria-label="Référentiels">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Référentiel</TableCell>
+                    <TableCell>Éditeur</TableCell>
+                    <TableCell>Exigences</TableCell>
+                    <TableCell>Statut</TableCell>
                     <TableCell>
-                      <Typography fontWeight={700}>{framework.name}</Typography>
-                      <Typography variant="caption">
-                        Version {framework.version}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>{framework.publisher ?? "—"}</TableCell>
-                    <TableCell>{framework.requirementCount}</TableCell>
-                    <TableCell>
-                      <Chip
-                        size="small"
-                        label={framework.status}
-                        color={
-                          framework.status === "ACTIVE" ? "success" : "default"
-                        }
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Button size="small" startIcon={<DownloadOutlined />} disabled={frameworkExportId !== null || framework.requirementCount === 0} aria-label={`${user?.locale === "en" ? "Export" : "Exporter"} ${framework.name} ${framework.version}`} onClick={async () => {
-                        setFrameworkExportId(framework.id); setFrameworkExportError(false);
-                        try { await downloadApiFile(`/frameworks/${framework.id}/export.csv`, `riskpilot-framework-${framework.id}.csv`); }
-                        catch { setFrameworkExportError(true); }
-                        finally { setFrameworkExportId(null); }
-                      }}>{frameworkExportId === framework.id ? "…" : "CSV"}</Button>
+                      {user?.locale === "en"
+                        ? "Reusable CSV"
+                        : "CSV réutilisable"}
                     </TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHead>
+                <TableBody>
+                  {frameworks.data?.map((framework) => (
+                    <TableRow key={framework.id}>
+                      <TableCell>
+                        <Typography fontWeight={700}>
+                          {framework.name}
+                        </Typography>
+                        <Typography variant="caption">
+                          Version {framework.version}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>{framework.publisher ?? "—"}</TableCell>
+                      <TableCell>{framework.requirementCount}</TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          label={enumLabel(framework.status)}
+                          color={
+                            framework.status === "ACTIVE"
+                              ? "success"
+                              : "default"
+                          }
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          size="small"
+                          startIcon={<DownloadOutlined />}
+                          disabled={
+                            frameworkExportId !== null ||
+                            framework.requirementCount === 0
+                          }
+                          aria-label={`${user?.locale === "en" ? "Export" : "Exporter"} ${framework.name} ${framework.version}`}
+                          onClick={async () => {
+                            setFrameworkExportId(framework.id);
+                            setFrameworkExportError(false);
+                            try {
+                              await downloadApiFile(
+                                `/frameworks/${framework.id}/export.csv`,
+                                `riskpilot-framework-${framework.id}.csv`,
+                              );
+                            } catch {
+                              setFrameworkExportError(true);
+                            } finally {
+                              setFrameworkExportId(null);
+                            }
+                          }}
+                        >
+                          {frameworkExportId === framework.id ? "…" : "CSV"}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </TableContainer>
-            {frameworkExportError && <Alert severity="error" sx={{ mt: 2 }}>{user?.locale === "en" ? "Export failed. A reusable file is limited to 500 requirements and 1 MiB and requires a valid hierarchy. No partial file was downloaded." : "Export impossible. Un fichier réutilisable est limité à 500 exigences et 1 Mio et nécessite une hiérarchie valide. Aucun fichier partiel n’a été téléchargé."}</Alert>}
+            {frameworkExportError && (
+              <Alert severity="error" sx={{ mt: 2 }}>
+                {user?.locale === "en"
+                  ? "Export failed. A reusable file is limited to 500 requirements and 1 MiB and requires a valid hierarchy. No partial file was downloaded."
+                  : "Export impossible. Un fichier réutilisable est limité à 500 exigences et 1 Mio et nécessite une hiérarchie valide. Aucun fichier partiel n’a été téléchargé."}
+              </Alert>
+            )}
           </CardContent>
         </Card>
       )}
@@ -548,7 +602,9 @@ export function CompliancePage() {
                       <TisaxPanel
                         key={selectedAssessmentRecord.id}
                         assessment={selectedAssessmentRecord}
-                        canEdit={Boolean(canEditSelected) && !assessmentIsLocked}
+                        canEdit={
+                          Boolean(canEditSelected) && !assessmentIsLocked
+                        }
                       />
                     )}
                   {exportError && (
@@ -870,12 +926,16 @@ export function CompliancePage() {
                                 <Select
                                   aria-label={`Maturité cible ${result.requirement.reference}`}
                                   value={result.targetMaturity ?? 3}
-                                  disabled={!canEditSelected || assessmentIsLocked}
+                                  disabled={
+                                    !canEditSelected || assessmentIsLocked
+                                  }
                                   onChange={(event) =>
                                     updateResult.mutate({
                                       result,
                                       patch: {
-                                        targetMaturity: Number(event.target.value),
+                                        targetMaturity: Number(
+                                          event.target.value,
+                                        ),
                                       },
                                     })
                                   }

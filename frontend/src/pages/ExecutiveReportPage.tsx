@@ -27,6 +27,7 @@ import { api } from "../api/client";
 import type { Dashboard, RiskLevel } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
+import { enumLabel } from "../i18n/enumLabel";
 
 const riskColors: Record<RiskLevel, string> = {
   LOW: "#43a047",
@@ -261,7 +262,7 @@ export function ExecutiveReportPage() {
                     <Typography fontWeight={650}>{risk.title}</Typography>
                   </TableCell>
                   <TableCell>
-                    <Chip size="small" label={risk.status} />
+                    <Chip size="small" label={enumLabel(risk.status)} />
                   </TableCell>
                   <TableCell align="right">
                     <Chip
@@ -309,7 +310,7 @@ export function ExecutiveReportPage() {
                     <TableCell>
                       <Chip
                         size="small"
-                        label={action.priority}
+                        label={enumLabel(action.priority)}
                         color={
                           action.status === "OVERDUE" ? "error" : "warning"
                         }

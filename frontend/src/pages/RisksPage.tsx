@@ -49,6 +49,7 @@ import { RiskGovernancePanel } from "../components/RiskGovernancePanel";
 import { RiskScenarioLibraryDialog } from "../components/RiskScenarioLibraryDialog";
 import { DICP_AXES, scenarioToFormPatch } from "./riskLibrary";
 import { useConfirmation } from "../components/confirmation-context";
+import { enumLabel } from "../i18n/enumLabel";
 
 const levelLabels: Record<RiskLevel, string> = {
   LOW: "Faible",
@@ -286,7 +287,11 @@ export function RisksPage() {
             >
               Bibliothèque de scénarios
             </Button>
-            <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
+            <Button
+              variant="contained"
+              startIcon={<Add />}
+              onClick={openCreate}
+            >
               Créer un risque
             </Button>
           </Stack>
@@ -343,7 +348,7 @@ export function RisksPage() {
                     <ScoreChip score={risk.residualRiskScore} />
                   </TableCell>
                   <TableCell>
-                    {risk.treatmentDecision}
+                    {enumLabel(risk.treatmentDecision)}
                     {risk.targetTreatmentDate && (
                       <Typography
                         display="block"
@@ -361,7 +366,7 @@ export function RisksPage() {
                   <TableCell>
                     <Chip
                       size="small"
-                      label={risk.status}
+                      label={enumLabel(risk.status)}
                       color={
                         risk.status === "APPROVED" ||
                         risk.status === "TREATMENT_IN_PROGRESS"

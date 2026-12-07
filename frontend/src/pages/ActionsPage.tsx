@@ -60,6 +60,7 @@ import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
 import { useConfirmation } from "../components/confirmation-context";
 import axios from "axios";
 import { averageActionProgress } from "./actionProgress";
+import { enumLabel } from "../i18n/enumLabel";
 
 const statuses = [
   "OPEN",
@@ -593,7 +594,10 @@ export function ActionsPage() {
               </Select>
             </FormControl>
           </Stack>
-          {(search || priorityFilter !== "ALL" || ownerFilter !== "ALL" || quickFilter !== "ALL") && (
+          {(search ||
+            priorityFilter !== "ALL" ||
+            ownerFilter !== "ALL" ||
+            quickFilter !== "ALL") && (
             <Button
               size="small"
               sx={{ mt: 1 }}
@@ -622,7 +626,9 @@ export function ActionsPage() {
             <ToggleButton value="OVERDUE" color="error">
               En retard · {quickCounts.overdue}
             </ToggleButton>
-            <ToggleButton value="MINE">Mes actions · {quickCounts.mine}</ToggleButton>
+            <ToggleButton value="MINE">
+              Mes actions · {quickCounts.mine}
+            </ToggleButton>
             <ToggleButton value="CRITICAL" color="error">
               Critiques · {quickCounts.critical}
             </ToggleButton>
@@ -676,7 +682,7 @@ export function ActionsPage() {
                     <TableCell>
                       <Chip
                         size="small"
-                        label={action.priority}
+                        label={enumLabel(action.priority)}
                         color={priorityColors[action.priority]}
                       />
                     </TableCell>
@@ -1138,87 +1144,87 @@ export function ActionsPage() {
                 </AccordionSummary>
                 <AccordionDetails>
                   <Stack spacing={2}>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                <TextField
-                  fullWidth
-                  label="Référence du ticket"
-                  value={form.ticketNumber}
-                  onChange={(e) => update("ticketNumber", e.target.value)}
-                />
-                <TextField
-                  fullWidth
-                  type="url"
-                  label="Lien du ticket"
-                  value={form.ticketUrl}
-                  onChange={(e) => update("ticketUrl", e.target.value)}
-                />
-              </Stack>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                <TextField
-                  select
-                  fullWidth
-                  label="Origine"
-                  value={form.origin}
-                  onChange={(e) => update("origin", e.target.value)}
-                >
-                  {[
-                    "AUDIT",
-                    "RISK_ASSESSMENT",
-                    "NON_CONFORMITY",
-                    "INCIDENT",
-                    "CONTROL",
-                    "MANAGEMENT_REVIEW",
-                    "REGULATORY_REQUEST",
-                    "OTHER",
-                  ].map((value) => (
-                    <MenuItem key={value} value={value}>
-                      {value.replaceAll("_", " ")}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                <TextField
-                  select
-                  fullWidth
-                  label="Type d’action"
-                  value={form.actionType}
-                  onChange={(e) => update("actionType", e.target.value)}
-                >
-                  {[
-                    "TECHNICAL",
-                    "ORGANIZATIONAL",
-                    "HUMAN",
-                    "PHYSICAL",
-                    "CONTRACTUAL",
-                    "OTHER",
-                  ].map((value) => (
-                    <MenuItem key={value} value={value}>
-                      {value}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              </Stack>
-              <FormControl>
-                <InputLabel>Mesure liée</InputLabel>
-                <Select
-                  label="Mesure liée"
-                  value={form.relatedControlId ?? ""}
-                  onChange={(e) =>
-                    update(
-                      "relatedControlId",
-                      String(e.target.value) === ""
-                        ? null
-                        : Number(e.target.value),
-                    )
-                  }
-                >
-                  <MenuItem value="">Aucune</MenuItem>
-                  {controls.data?.map((control) => (
-                    <MenuItem key={control.id} value={control.id}>
-                      {control.name}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                      <TextField
+                        fullWidth
+                        label="Référence du ticket"
+                        value={form.ticketNumber}
+                        onChange={(e) => update("ticketNumber", e.target.value)}
+                      />
+                      <TextField
+                        fullWidth
+                        type="url"
+                        label="Lien du ticket"
+                        value={form.ticketUrl}
+                        onChange={(e) => update("ticketUrl", e.target.value)}
+                      />
+                    </Stack>
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                      <TextField
+                        select
+                        fullWidth
+                        label="Origine"
+                        value={form.origin}
+                        onChange={(e) => update("origin", e.target.value)}
+                      >
+                        {[
+                          "AUDIT",
+                          "RISK_ASSESSMENT",
+                          "NON_CONFORMITY",
+                          "INCIDENT",
+                          "CONTROL",
+                          "MANAGEMENT_REVIEW",
+                          "REGULATORY_REQUEST",
+                          "OTHER",
+                        ].map((value) => (
+                          <MenuItem key={value} value={value}>
+                            {value.replaceAll("_", " ")}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                      <TextField
+                        select
+                        fullWidth
+                        label="Type d’action"
+                        value={form.actionType}
+                        onChange={(e) => update("actionType", e.target.value)}
+                      >
+                        {[
+                          "TECHNICAL",
+                          "ORGANIZATIONAL",
+                          "HUMAN",
+                          "PHYSICAL",
+                          "CONTRACTUAL",
+                          "OTHER",
+                        ].map((value) => (
+                          <MenuItem key={value} value={value}>
+                            {value}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    </Stack>
+                    <FormControl>
+                      <InputLabel>Mesure liée</InputLabel>
+                      <Select
+                        label="Mesure liée"
+                        value={form.relatedControlId ?? ""}
+                        onChange={(e) =>
+                          update(
+                            "relatedControlId",
+                            String(e.target.value) === ""
+                              ? null
+                              : Number(e.target.value),
+                          )
+                        }
+                      >
+                        <MenuItem value="">Aucune</MenuItem>
+                        {controls.data?.map((control) => (
+                          <MenuItem key={control.id} value={control.id}>
+                            {control.name}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
                   </Stack>
                 </AccordionDetails>
               </Accordion>

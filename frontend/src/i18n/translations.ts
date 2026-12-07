@@ -2816,6 +2816,17 @@ const pairs: Array<[fr: string, en: string]> = [
   ["En revue", "In review"],
   ["Approuvé", "Approved"],
   ["Restreint", "Restricted"],
+  ["Résolu", "Resolved"],
+  ["En attente", "Pending"],
+  ["Accepté", "Accepted"],
+  ["Refusé", "Rejected"],
+  ["Traitement en cours", "Treatment in progress"],
+  ["Accepter", "Accept"],
+  ["Transférer", "Transfer"],
+  ["Éviter", "Avoid"],
+  ["Conforme", "Compliant"],
+  ["Non conforme", "Non-compliant"],
+  ["Non applicable", "Not applicable"],
 ];
 
 export const frToEn = new Map(pairs);

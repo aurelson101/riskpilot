@@ -40,6 +40,7 @@ import {
   summarizeContinuity,
   type ContinuityReadiness,
 } from "./continuity";
+import { enumLabel } from "../i18n/enumLabel";
 
 type TimelineEvent = { at: string; event: string; actor: string };
 type Incident = {
@@ -482,7 +483,7 @@ export function ResiliencePage({
                       <Typography fontWeight={700}>{item.title}</Typography>
                       <Chip
                         size="small"
-                        label={item.severity}
+                        label={enumLabel(item.severity)}
                         color={
                           item.severity === "CRITICAL"
                             ? "error"
@@ -493,7 +494,7 @@ export function ResiliencePage({
                       />
                     </Stack>
                     <Typography variant="body2">
-                      {item.status} · {item.owner.name}
+                      {enumLabel(item.status)} · {item.owner.name}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       {item.description}
@@ -570,7 +571,10 @@ export function ResiliencePage({
                           }
                           label={levelLabels[item.readiness.level]}
                         />
-                        <Chip size="small" label={item.criticality} />
+                        <Chip
+                          size="small"
+                          label={enumLabel(item.criticality)}
+                        />
                       </Stack>
                     </Stack>
                     <Typography variant="body2">

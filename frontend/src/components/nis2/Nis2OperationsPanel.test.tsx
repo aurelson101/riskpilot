@@ -94,7 +94,7 @@ it("shows the three notification steps with their status and the critical suppli
   expect(screen.getByText("Alerte précoce (24 h)")).toBeInTheDocument();
   expect(screen.getByText("Rapport final (1 mois)")).toBeInTheDocument();
   expect(screen.getByText(/au plus tard/)).toBeInTheDocument();
-  expect(screen.getByText("Hébergeur cloud · CRITICAL")).toBeInTheDocument();
+  expect(screen.getByText("Hébergeur cloud · Critique")).toBeInTheDocument();
   expect(
     screen.getByText(
       /1 incident\(s\) significatif\(s\) avec une déclaration en retard/,

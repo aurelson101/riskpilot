@@ -30,6 +30,7 @@ import { api } from "../api/client";
 import type { User } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useConfirmation } from "../components/confirmation-context";
+import { enumLabel } from "../i18n/enumLabel";
 
 const roleLabels: Record<string, string> = {
   ROLE_SUPER_ADMIN: "Super administrateur",
@@ -265,7 +266,7 @@ export function UsersPage() {
                     <Chip
                       size="small"
                       color={user.status === "ACTIVE" ? "success" : "default"}
-                      label={user.status}
+                      label={enumLabel(user.status)}
                     />
                   </TableCell>
                   {canManage && (

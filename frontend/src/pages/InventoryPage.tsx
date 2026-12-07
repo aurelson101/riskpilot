@@ -36,6 +36,7 @@ import type { Asset, Scope, User } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { ExportMenu } from "../components/ExportMenu";
 import { useConfirmation } from "../components/confirmation-context";
+import { enumLabel } from "../i18n/enumLabel";
 
 type InventoryKind =
   "scopes" | "assets" | "threats" | "vulnerabilities" | "security-controls";
@@ -339,7 +340,11 @@ export function InventoryPage({
     );
   const supportsOwnership = responsibilityKinds.includes(kind);
   const exportRegister =
-    kind === "assets" ? "assets" : kind === "security-controls" ? "controls" : null;
+    kind === "assets"
+      ? "assets"
+      : kind === "security-controls"
+        ? "controls"
+        : null;
   const visibleItems = mineOnly
     ? (query.data ?? []).filter((item) => relationId(item.owner) === user?.id)
     : (query.data ?? []);
@@ -416,7 +421,7 @@ export function InventoryPage({
                     <TableCell>
                       <Chip
                         size="small"
-                        label={item.status}
+                        label={enumLabel(item.status)}
                         color={
                           item.status === "ACTIVE" || item.status === "OPEN"
                             ? "success"

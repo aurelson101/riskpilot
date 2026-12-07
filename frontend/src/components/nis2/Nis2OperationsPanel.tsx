@@ -19,6 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client";
 import { useAuth } from "../../auth/useAuth";
+import { enumLabel } from "../../i18n/enumLabel";
 
 type StepStatus =
   "DONE" | "PENDING" | "DUE_SOON" | "OVERDUE" | "NOT_APPLICABLE";
@@ -321,7 +322,7 @@ export function Nis2OperationsPanel() {
               {criticalSuppliers.map((supplier) => (
                 <Chip
                   key={supplier.id}
-                  label={`${supplier.name} · ${supplier.criticality}`}
+                  label={`${supplier.name} · ${enumLabel(supplier.criticality)}`}
                 />
               ))}
             </Stack>

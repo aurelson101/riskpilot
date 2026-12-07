@@ -20,6 +20,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../../api/client";
 import { useAuth } from "../../auth/useAuth";
 import { hasAnyRole } from "../../auth/roles";
+import { enumLabel } from "../../i18n/enumLabel";
 
 type Evidence = {
   id: number;
@@ -129,7 +130,7 @@ export function EvidenceRegistryPanel() {
                     {item.expiresAt ?? "non définie"}
                   </Typography>
                 </div>
-                <Chip label={item.status} />
+                <Chip label={enumLabel(item.status)} />
               </Stack>
               <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
                 SHA-256 : {item.sha256}

@@ -30,6 +30,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/useAuth";
 import { RecordDetails } from "../components/RecordDetails";
+import { enumLabel } from "../i18n/enumLabel";
 
 type Proposal = {
   id: number;
@@ -311,7 +312,7 @@ export function ExperimentsPage() {
                 <Stack spacing={1}>
                   <Stack direction="row" justifyContent="space-between">
                     <Typography fontWeight={750}>{item.kind}</Typography>
-                    <Chip label={item.status} />
+                    <Chip label={enumLabel(item.status)} />
                   </Stack>
                   <RecordDetails details={item.proposal} />
                   <Typography variant="body2">
@@ -385,7 +386,7 @@ export function ExperimentsPage() {
                         {item.key} · v{item.version} · {item.kind}
                       </Typography>
                     </div>
-                    <Chip label={item.status} />
+                    <Chip label={enumLabel(item.status)} />
                   </Stack>
                   <RecordDetails details={item.content} />
                   {item.supersedesId && (

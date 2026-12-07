@@ -28,6 +28,7 @@ import { hasAnyRole } from "../auth/roles";
 import { useAuth } from "../auth/useAuth";
 import { useConfirmation } from "../components/confirmation-context";
 import type { User } from "../api/types";
+import { enumLabel } from "../i18n/enumLabel";
 
 type RecordItem = {
   id: number;
@@ -293,7 +294,7 @@ export function RegulatoryPage() {
                   <Typography fontWeight={750}>{item.title}</Typography>
                   <Chip
                     size="small"
-                    label={item.status}
+                    label={enumLabel(item.status)}
                     color={
                       item.status === "APPROVED" || item.status === "COMPLIANT"
                         ? "success"
