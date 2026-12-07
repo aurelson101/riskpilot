@@ -198,6 +198,29 @@ export function IsmsDocumentsPage() {
     },
     onError: (caught) => setError(message(caught)),
   });
+  const fromTemplate = useMutation({
+    mutationFn: async (key: string) =>
+      (await api.post<IsmsDocument>("/isms-documents/from-template", { key }))
+        .data,
+    onSuccess: async (created) => {
+      await refresh();
+      setTab(0);
+      setSelectedId(created.id);
+    },
+    onError: async (caught) => {
+      // Le modèle a déjà servi : on ouvre le document existant au lieu d'afficher une erreur.
+      if (
+        axios.isAxiosError<{ id?: number }>(caught) &&
+        caught.response?.status === 409 &&
+        caught.response.data?.id
+      ) {
+        setTab(0);
+        setSelectedId(caught.response.data.id);
+        return;
+      }
+      setError(message(caught));
+    },
+  });
   const deleteFile = useMutation({
     mutationFn: (id: number) => api.delete(`/isms-documents/${id}/file`),
     onSuccess: refresh,
@@ -386,6 +409,16 @@ export function IsmsDocumentsPage() {
                     color={mandatoryStateLabels[item.state].color}
                     label={mandatoryStateLabels[item.state].label}
                   />
+                  {item.state === "MISSING" && (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      disabled={fromTemplate.isPending}
+                      onClick={() => fromTemplate.mutate(item.key)}
+                    >
+                      Créer depuis un modèle
+                    </Button>
+                  )}
                   {item.documents.slice(0, 2).map((linked) => (
                     <Button
                       key={linked.id}

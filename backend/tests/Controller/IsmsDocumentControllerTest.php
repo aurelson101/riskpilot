@@ -333,6 +333,36 @@ final class IsmsDocumentControllerTest extends WebTestCase
         self::assertStringNotContainsString('APPROVED', $csv);
     }
 
+    public function testADraftCanBeCreatedFromATemplateOnlyOnce(): void
+    {
+        $this->authenticate($this->admin);
+        $this->client->request('GET', '/api/isms-documents/templates');
+        self::assertResponseIsSuccessful();
+        $templates = $this->payload()['items'];
+        self::assertCount(12, $templates);
+        self::assertSame('POLICY', $templates[1]['key']);
+
+        $this->json('POST', '/api/isms-documents/from-template', ['key' => 'POLICY']);
+        self::assertResponseStatusCodeSame(201);
+        $document = $this->payload();
+        self::assertSame('DRAFT', $document['status']);
+        self::assertSame('Politique de sécurité de l’information', $document['title']);
+        self::assertStringContainsString('Organisation : Organisation documentaire', $document['content']);
+        self::assertSame($this->admin->getId(), $document['owner']['id']);
+
+        $this->json('POST', '/api/isms-documents/from-template', ['key' => 'POLICY']);
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame($document['id'], $this->payload()['id']);
+
+        $this->json('POST', '/api/isms-documents/from-template', ['key' => 'NOPE']);
+        self::assertResponseStatusCodeSame(422);
+        $this->json('POST', '/api/isms-documents/from-template', ['key' => []]);
+        self::assertResponseStatusCodeSame(422);
+
+        $this->client->request('GET', '/api/isms-documents/mandatory');
+        self::assertSame('IN_PROGRESS', array_column($this->payload()['items'], 'state', 'key')['POLICY'], 'Le brouillon créé fait avancer la liste de contrôle.');
+    }
+
     private function authenticate(User $user): void
     {
         $this->client->setServerParameter('HTTP_AUTHORIZATION', 'Bearer '.$this->tokens->create($user));

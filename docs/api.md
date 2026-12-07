@@ -343,6 +343,7 @@ Les schémas obligatoires varient selon le type : traitement RGPD, AIPD, violati
 
 - `GET|POST /api/isms-documents` : registre visible et création ;
 - `GET /api/onboarding` : parcours de mise en route. Dix étapes de mise en place du SMSI (équipe, périmètre, actifs, mesures, risques, conformité, fournisseurs, continuité, documents, actions) et, pour les administrateurs, quatre étapes de configuration de la plateforme (double authentification, e-mail, SSO et IA facultatifs). L'état est déduit de la configuration réelle, la progression ne compte que les étapes obligatoires, et l'étape suivante est conseillée ;
+- `GET /api/isms-documents/templates` et `POST /api/isms-documents/from-template` (`{"key": "POLICY"}`) : douze modèles de départ, un par information documentée exigée par ISO/IEC 27001, dans la langue de l'utilisateur ; l'appel crée un brouillon prérempli (organisation, date, zones « À compléter »), refusé avec 409 et l'identifiant du document existant si le titre existe déjà ;
 - `GET /api/isms-documents/mandatory` : informations documentées exigées par ISO/IEC 27001 (chapitres 4.3 à 10.2) rapprochées des documents par titre et catégorie : couvert (approuvé et à jour), en cours, revue en retard ou manquant ;
 - `GET /api/isms-documents/collaborators` : utilisateurs actifs sélectionnables comme propriétaire ou ACL ;
 - `GET|PUT|DELETE /api/isms-documents/{id}` : détail, nouvelle version et suppression ;

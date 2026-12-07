@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Application\CurrentUser;
 use App\Application\IsmsDocumentStorage;
+use App\Domain\Isms\DocumentTemplates;
 use App\Domain\Isms\MandatoryDocuments;
 use App\Entity\IsmsDocument;
 use App\Entity\IsmsDocumentAcl;
@@ -25,7 +26,7 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api/isms-documents')]
 final readonly class IsmsDocumentController
 {
-    public function __construct(private IsmsDocumentRepository $documents, private UserRepository $users, private CurrentUser $currentUser, private IsmsDocumentAccess $access, private IsmsDocumentStorage $storage, private EntityManagerInterface $entityManager, private string $appUrl, private MandatoryDocuments $mandatory)
+    public function __construct(private IsmsDocumentRepository $documents, private UserRepository $users, private CurrentUser $currentUser, private IsmsDocumentAccess $access, private IsmsDocumentStorage $storage, private EntityManagerInterface $entityManager, private string $appUrl, private MandatoryDocuments $mandatory, private DocumentTemplates $templates)
     {
     }
 
@@ -53,6 +54,47 @@ final readonly class IsmsDocumentController
         $documents = array_map(static fn (IsmsDocument $document): array => ['id' => $document->getId(), 'title' => $document->getTitle(), 'category' => $document->getCategory(), 'status' => $document->getStatus(), 'reviewOverdue' => $document->isReviewOverdue()], $this->documents->findVisibleTo($this->currentUser->get()));
 
         return new JsonResponse($this->mandatory->evaluate($documents));
+    }
+
+    /** Modèles de départ pour les documents exigés par ISO/IEC 27001, dans la langue de l'utilisateur. */
+    #[Route('/templates', methods: ['GET'])]
+    public function templates(): JsonResponse
+    {
+        $actor = $this->currentUser->get();
+        $clauses = array_column(MandatoryDocuments::REQUIRED, 'clause', 'key');
+        $items = [];
+        foreach ($this->templates->keys() as $key) {
+            $template = $this->templates->render($key, $actor->getLocale(), $actor->getOrganization()->getName(), new \DateTimeImmutable('today'));
+            if (null !== $template) {
+                $items[] = ['key' => $key, 'clause' => $clauses[$key] ?? '', 'title' => $template['title'], 'category' => $template['category']];
+            }
+        }
+
+        return new JsonResponse(['items' => $items]);
+    }
+
+    /** Crée un brouillon prérempli à partir d'un modèle : le gain de temps le plus direct pour démarrer la documentation. */
+    #[Route('/from-template', methods: ['POST'])]
+    public function createFromTemplate(Request $request): JsonResponse
+    {
+        $actor = $this->currentUser->get();
+        $key = $this->input($request)['key'] ?? null;
+        $template = is_string($key) ? $this->templates->render($key, $actor->getLocale(), $actor->getOrganization()->getName(), new \DateTimeImmutable('today')) : null;
+        if (null === $template) {
+            return $this->invalid('Modèle inconnu.');
+        }
+        foreach ($this->documents->findVisibleTo($actor) as $existing) {
+            if ('ARCHIVED' !== $existing->getStatus() && $existing->getTitle() === $template['title']) {
+                return new JsonResponse(['code' => 'ALREADY_EXISTS', 'message' => 'Un document portant ce titre existe déjà : ouvrez-le plutôt que d’en créer un second.', 'id' => $existing->getId()], 409);
+            }
+        }
+        $document = new IsmsDocument($actor->getOrganization(), $actor, $template['title'], $template['category'], $template['content']);
+        $document->updateMetadata($template['title'], $template['category'], 'DRAFT', 'INTERNAL', IsmsDocument::VISIBILITY_ORGANIZATION, $actor);
+        $document->initializeVersion($actor, 'en' === $actor->getLocale() ? 'Created from the template' : 'Créé depuis le modèle');
+        $this->entityManager->persist($document);
+        $this->entityManager->flush();
+
+        return new JsonResponse($this->serialize($document, $actor, true), 201);
     }
 
     #[Route('/{id<\d+>}', methods: ['GET'])]

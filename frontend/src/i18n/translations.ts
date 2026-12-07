@@ -2849,6 +2849,7 @@ const pairs: Array<[fr: string, en: string]> = [
   ["Configuration de la plateforme", "Platform setup"],
   ["Mise en place du SMSI", "ISMS setup"],
   ["Facultatif", "Optional"],
+  ["Créer depuis un modèle", "Create from a template"],
 ];
 
 export const frToEn = new Map(pairs);
