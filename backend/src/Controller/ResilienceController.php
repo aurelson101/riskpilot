@@ -131,11 +131,13 @@ final readonly class ResilienceController
         $actor = $this->currentUser->get();
         $scope = $this->scopes->findOneVisibleTo((int) ($data['scopeId'] ?? 0), $actor);
         $owner = $this->users->findOneVisibleTo((int) ($data['ownerId'] ?? 0), $actor);
-        if (null === $scope || null === $owner) {
-            return $this->invalid('Périmètre ou responsable invalide.');
+        $suppliers = $this->relations((array) ($data['thirdPartyIds'] ?? []), fn (int $relationId): mixed => $this->thirdParties->findOneVisibleTo($relationId, $actor));
+        if (null === $scope || null === $owner || null === $suppliers) {
+            return $this->invalid('Périmètre, responsable ou fournisseur invalide.');
         } try {
             $process = new ContinuityProcess($actor->getOrganization(), $scope, $owner, (string) ($data['name'] ?? ''), (string) ($data['criticality'] ?? ''), $this->hours($data['mtpdHours'] ?? 0), $this->hours($data['rtoHours'] ?? 0), $this->hours($data['rpoHours'] ?? 0), $this->strings((array) ($data['dependencies'] ?? [])), (string) ($data['businessImpact'] ?? ''));
             $process->setPlans(isset($data['bcpProcedure']) ? (string) $data['bcpProcedure'] : null, isset($data['drpProcedure']) ? (string) $data['drpProcedure'] : null, $this->date($data['nextExerciseAt'] ?? null));
+            $process->setThirdParties($suppliers);
             $this->entityManager->persist($process);
             $this->entityManager->flush();
         } catch (\InvalidArgumentException $exception) {
@@ -156,10 +158,12 @@ final readonly class ResilienceController
         $actor = $this->currentUser->get();
         $scope = $this->scopes->findOneVisibleTo((int) ($data['scopeId'] ?? $process->getScope()->getId()), $actor);
         $owner = $this->users->findOneVisibleTo((int) ($data['ownerId'] ?? $process->getOwner()->getId()), $actor);
-        if (null === $scope || null === $owner) {
-            return $this->invalid('Périmètre ou responsable invalide.');
+        $suppliers = array_key_exists('thirdPartyIds', $data) ? $this->relations((array) $data['thirdPartyIds'], fn (int $relationId): mixed => $this->thirdParties->findOneVisibleTo($relationId, $actor)) : array_values($process->getThirdParties()->toArray());
+        if (null === $scope || null === $owner || null === $suppliers) {
+            return $this->invalid('Périmètre, responsable ou fournisseur invalide.');
         }
         try {
+            $process->setThirdParties($suppliers);
             $process->update($scope, $owner, (string) ($data['name'] ?? $process->getName()), (string) ($data['criticality'] ?? $process->getCriticality()), $this->hours($data['mtpdHours'] ?? $process->getMtpdHours()), $this->hours($data['rtoHours'] ?? $process->getRtoHours()), $this->hours($data['rpoHours'] ?? $process->getRpoHours()), $this->strings((array) ($data['dependencies'] ?? $process->getDependencies())), (string) ($data['businessImpact'] ?? $process->getBusinessImpact()));
             $process->setPlans(isset($data['bcpProcedure']) ? (string) $data['bcpProcedure'] : $process->getBcpProcedure(), isset($data['drpProcedure']) ? (string) $data['drpProcedure'] : $process->getDrpProcedure(), array_key_exists('nextExerciseAt', $data) ? ($this->date($data['nextExerciseAt'] ?? null)) : $process->getNextExerciseAt());
             $this->entityManager->flush();
@@ -234,7 +238,7 @@ final readonly class ResilienceController
     /** @return array<string, mixed> */
     private function processResponse(ContinuityProcess $item): array
     {
-        return ['id' => $item->getId(), 'name' => $item->getName(), 'criticality' => $item->getCriticality(), 'scope' => ['id' => $item->getScope()->getId(), 'name' => $item->getScope()->getName()], 'owner' => $this->user($item->getOwner()), 'mtpdHours' => $item->getMtpdHours(), 'rtoHours' => $item->getRtoHours(), 'rpoHours' => $item->getRpoHours(), 'dependencies' => $item->getDependencies(), 'businessImpact' => $item->getBusinessImpact(), 'bcpProcedure' => $item->getBcpProcedure(), 'drpProcedure' => $item->getDrpProcedure(), 'nextExerciseAt' => $item->getNextExerciseAt()?->format('Y-m-d'), 'exercises' => $item->getExercises(), 'readiness' => $this->readiness->evaluate($item->getCriticality(), $item->getRtoHours(), $item->getRpoHours(), null !== $item->getBcpProcedure(), null !== $item->getDrpProcedure(), $item->getNextExerciseAt(), $item->getExercises(), new \DateTimeImmutable('today'))];
+        return ['id' => $item->getId(), 'name' => $item->getName(), 'criticality' => $item->getCriticality(), 'scope' => ['id' => $item->getScope()->getId(), 'name' => $item->getScope()->getName()], 'owner' => $this->user($item->getOwner()), 'mtpdHours' => $item->getMtpdHours(), 'rtoHours' => $item->getRtoHours(), 'rpoHours' => $item->getRpoHours(), 'dependencies' => $item->getDependencies(), 'businessImpact' => $item->getBusinessImpact(), 'bcpProcedure' => $item->getBcpProcedure(), 'drpProcedure' => $item->getDrpProcedure(), 'nextExerciseAt' => $item->getNextExerciseAt()?->format('Y-m-d'), 'thirdParties' => array_map(static fn (\App\Entity\ThirdParty $party): array => ['id' => $party->getId(), 'name' => $party->getName(), 'criticality' => $party->getCriticality(), 'status' => $party->getStatus(), 'hasExitPlan' => '' !== trim((string) $party->getExitPlan()), 'contractEndsAt' => $party->getContractEndsAt()?->format('Y-m-d')], $item->getThirdParties()->toArray()), 'exercises' => $item->getExercises(), 'readiness' => $this->readiness->forProcess($item, new \DateTimeImmutable('today'))];
     }
 
     /** Durée en heures : entier positif ou nul, au plus dix ans ; toute autre valeur est refusée (jamais convertie en silence). */

@@ -125,4 +125,66 @@ final class ContinuityReadinessTest extends TestCase
         self::assertNotContains('EXERCISE_OVERDUE', self::codes($this->evaluate(exercises: $exercise, next: '2026-12-07')));
         self::assertNotContains('EXERCISE_OVERDUE', self::codes($this->evaluate(exercises: $exercise, next: null)));
     }
+
+    /**
+     * @param list<array<string, mixed>> $suppliers
+     *
+     * @return array<string, mixed>
+     */
+    private function withSuppliers(array $suppliers): array
+    {
+        return (new ContinuityReadiness())->evaluate('CRITICAL', 4, 1, true, true, new \DateTimeImmutable('2027-10-01'), [['date' => '2026-10-01', 'achievedRtoHours' => 3, 'achievedRpoHours' => 1]], new \DateTimeImmutable(self::NOW), $suppliers);
+    }
+
+    /** @return array<string, mixed> */
+    private static function supplier(string $name, string $criticality = 'CRITICAL', string $status = 'ACTIVE', bool $exit = true, ?string $ends = null, ?string $assessment = null): array
+    {
+        return ['name' => $name, 'criticality' => $criticality, 'status' => $status, 'hasExitPlan' => $exit, 'contractEndsAt' => $ends, 'nextAssessmentAt' => $assessment];
+    }
+
+    public function testASoundSupplierKeepsTheProcessOk(): void
+    {
+        $result = $this->withSuppliers([self::supplier('Hébergeur', ends: '2027-12-01', assessment: '2027-03-01')]);
+
+        self::assertSame('OK', $result['level']);
+    }
+
+    public function testACriticalSupplierWithoutExitPlanRaisesAnAlertNamingTheSupplier(): void
+    {
+        $result = $this->withSuppliers([self::supplier('Hébergeur', exit: false)]);
+
+        self::assertSame('ALERT', $result['level']);
+        self::assertSame(['code' => 'SUPPLIER_NO_EXIT_PLAN', 'severity' => 'HIGH', 'subject' => 'Hébergeur'], $result['issues'][0]);
+    }
+
+    public function testASupplierWithoutExitPlanIsOnlyAWarningWhenItIsNotCritical(): void
+    {
+        $result = $this->withSuppliers([self::supplier('Imprimeur', 'LOW', exit: false)]);
+
+        self::assertSame('WARNING', $result['level']);
+    }
+
+    public function testContractEndingAssessmentOverdueAndExitingSuppliersAreReported(): void
+    {
+        $result = $this->withSuppliers([
+            self::supplier('A', ends: '2027-06-01'),
+            self::supplier('B', ends: '2026-12-01'),
+            self::supplier('C', assessment: '2026-11-01'),
+            self::supplier('D', status: 'EXIT_PLANNED'),
+        ]);
+
+        $bySubject = [];
+        foreach ($result['issues'] as $issue) {
+            $bySubject[$issue['subject']][] = $issue['code'].':'.$issue['severity'];
+        }
+        self::assertArrayNotHasKey('A', $bySubject, 'Un contrat qui se termine dans plus de 90 jours n’alerte pas encore.');
+        self::assertSame(['SUPPLIER_CONTRACT_ENDING:HIGH'], $bySubject['B']);
+        self::assertSame(['SUPPLIER_ASSESSMENT_OVERDUE:MEDIUM'], $bySubject['C']);
+        self::assertSame(['SUPPLIER_EXITING:MEDIUM'], $bySubject['D']);
+    }
+
+    public function testTerminatedSuppliersAreIgnored(): void
+    {
+        self::assertSame('OK', $this->withSuppliers([self::supplier('Ancien', status: 'TERMINATED', exit: false, ends: '2020-01-01')])['level']);
+    }
 }

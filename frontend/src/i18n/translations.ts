@@ -2827,6 +2827,25 @@ const pairs: Array<[fr: string, en: string]> = [
   ["Conforme", "Compliant"],
   ["Non conforme", "Non-compliant"],
   ["Non applicable", "Not applicable"],
+  ["Mise en route", "Getting started"],
+  ["Afficher les étapes", "Show steps"],
+  ["Masquer les étapes", "Hide steps"],
+  [
+    "Fournisseurs dont dépend ce processus",
+    "Suppliers this process depends on",
+  ],
+  [
+    "Leur plan de sortie, leur contrat et leur évaluation conditionnent la reprise d’activité.",
+    "Their exit plan, contract and assessment determine whether activity can resume.",
+  ],
+  ["Fournisseurs :", "Suppliers:"],
+  ["Fournisseur sans plan de sortie", "Supplier without an exit plan"],
+  [
+    "Contrat fournisseur échu ou proche de l’échéance",
+    "Supplier contract expired or ending soon",
+  ],
+  ["Évaluation du fournisseur en retard", "Supplier assessment overdue"],
+  ["Fournisseur en cours de sortie", "Supplier being exited"],
 ];
 
 export const frToEn = new Map(pairs);

@@ -1,6 +1,16 @@
 export type ContinuityIssue = {
   code: string;
   severity: "LOW" | "MEDIUM" | "HIGH";
+  /** Fournisseur concerné, pour les écarts liés à un tiers. */
+  subject?: string;
+};
+export type ContinuitySupplier = {
+  id: number;
+  name: string;
+  criticality: string;
+  status: string;
+  hasExitPlan: boolean;
+  contractEndsAt: string | null;
 };
 export type ContinuityReadiness = {
   level: "OK" | "WARNING" | "ALERT";
@@ -22,7 +32,17 @@ export const issueLabels: Record<string, string> = {
   RTO_NOT_MEASURED: "RTO non mesuré",
   RPO_NOT_MET: "RPO non tenu",
   RPO_NOT_MEASURED: "RPO non mesuré",
+  SUPPLIER_NO_EXIT_PLAN: "Fournisseur sans plan de sortie",
+  SUPPLIER_CONTRACT_ENDING: "Contrat fournisseur échu ou proche de l’échéance",
+  SUPPLIER_ASSESSMENT_OVERDUE: "Évaluation du fournisseur en retard",
+  SUPPLIER_EXITING: "Fournisseur en cours de sortie",
 };
+
+/** Libellé d'un écart, avec le fournisseur concerné s'il y en a un. */
+export function issueText(issue: ContinuityIssue): string {
+  const label = issueLabels[issue.code] ?? issue.code;
+  return issue.subject ? `${label} : ${issue.subject}` : label;
+}
 
 export const levelLabels: Record<ContinuityReadiness["level"], string> = {
   OK: "Plan éprouvé",

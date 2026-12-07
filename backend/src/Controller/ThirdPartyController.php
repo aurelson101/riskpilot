@@ -18,7 +18,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final readonly class ThirdPartyController
 {
-    public function __construct(private ThirdPartyRepository $thirdParties, private UserRepository $users, private CurrentUser $currentUser, private EntityManagerInterface $entityManager, private RateLimiterFactoryInterface $supplierQuestionnaireLimiter)
+    public function __construct(private ThirdPartyRepository $thirdParties, private UserRepository $users, private CurrentUser $currentUser, private EntityManagerInterface $entityManager, private RateLimiterFactoryInterface $supplierQuestionnaireLimiter, private \App\Repository\ContinuityProcessRepository $processes)
     {
     }
 
@@ -288,7 +288,7 @@ final readonly class ThirdPartyController
     /** @return array<string, mixed> */
     private function thirdPartyResponse(ThirdParty $item): array
     {
-        return ['id' => $item->getId(), 'name' => $item->getName(), 'contactEmail' => $item->getContactEmail(), 'services' => $item->getServices(), 'dataCategories' => $item->getDataCategories(), 'criticality' => $item->getCriticality(), 'status' => $item->getStatus(), 'contractReference' => $item->getContractReference(), 'sla' => $item->getSla(), 'dependencies' => $item->getDependencies(), 'exitPlan' => $item->getExitPlan(), 'contractEndsAt' => $item->getContractEndsAt()?->format('Y-m-d'), 'nextAssessmentAt' => $item->getNextAssessmentAt()?->format('Y-m-d'), 'cyberScore' => $item->getCyberScore(), 'certifications' => $item->getCertifications(), 'riskSummary' => $item->getRiskSummary(), 'compensatingMeasures' => $item->getCompensatingMeasures(), 'owner' => ['id' => $item->getOwner()->getId(), 'name' => trim($item->getOwner()->getFirstName().' '.$item->getOwner()->getLastName())], 'assessments' => array_map($this->assessmentResponse(...), $item->getAssessments()->toArray())];
+        return ['id' => $item->getId(), 'name' => $item->getName(), 'contactEmail' => $item->getContactEmail(), 'services' => $item->getServices(), 'dataCategories' => $item->getDataCategories(), 'criticality' => $item->getCriticality(), 'status' => $item->getStatus(), 'contractReference' => $item->getContractReference(), 'sla' => $item->getSla(), 'dependencies' => $item->getDependencies(), 'exitPlan' => $item->getExitPlan(), 'contractEndsAt' => $item->getContractEndsAt()?->format('Y-m-d'), 'nextAssessmentAt' => $item->getNextAssessmentAt()?->format('Y-m-d'), 'cyberScore' => $item->getCyberScore(), 'certifications' => $item->getCertifications(), 'riskSummary' => $item->getRiskSummary(), 'compensatingMeasures' => $item->getCompensatingMeasures(), 'owner' => ['id' => $item->getOwner()->getId(), 'name' => trim($item->getOwner()->getFirstName().' '.$item->getOwner()->getLastName())], 'assessments' => array_map($this->assessmentResponse(...), $item->getAssessments()->toArray()), 'dependentProcesses' => array_map(static fn (\App\Entity\ContinuityProcess $process): array => ['id' => $process->getId(), 'name' => $process->getName(), 'criticality' => $process->getCriticality()], $this->processes->findDependingOn($item))];
     }
 
     /** @return array<string, mixed> */

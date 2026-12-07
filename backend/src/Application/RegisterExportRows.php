@@ -92,16 +92,16 @@ final readonly class RegisterExportRows
     /** @return list<list<int|float|string|\DateTimeInterface|null>> */
     private function continuityRows(User $actor): array
     {
-        $rows = [['ID', 'Processus', 'Périmètre', 'Criticité', 'Responsable', 'MTPD (h)', 'RTO cible (h)', 'RPO cible (h)', 'RTO atteint (h)', 'RPO atteint (h)', 'RTO tenu', 'RPO tenu', 'PCA', 'PRA', 'Dernier exercice', 'Prochain exercice', 'Niveau de maturité', 'Écarts', 'Dépendances', 'Impact métier']];
+        $rows = [['ID', 'Processus', 'Périmètre', 'Criticité', 'Responsable', 'MTPD (h)', 'RTO cible (h)', 'RPO cible (h)', 'RTO atteint (h)', 'RPO atteint (h)', 'RTO tenu', 'RPO tenu', 'PCA', 'PRA', 'Dernier exercice', 'Prochain exercice', 'Niveau de maturité', 'Écarts', 'Dépendances', 'Fournisseurs', 'Impact métier']];
         foreach ($this->processes->findVisibleTo($actor) as $process) {
-            $readiness = $this->readiness->evaluate($process->getCriticality(), $process->getRtoHours(), $process->getRpoHours(), null !== $process->getBcpProcedure(), null !== $process->getDrpProcedure(), $process->getNextExerciseAt(), $process->getExercises(), new \DateTimeImmutable('today'));
+            $readiness = $this->readiness->forProcess($process, new \DateTimeImmutable('today'));
             $rows[] = [
                 $process->getId(), $process->getName(), $process->getScope()->getName(), self::CRITICALITY[$process->getCriticality()] ?? $process->getCriticality(), $this->person($process->getOwner()),
                 $process->getMtpdHours(), $process->getRtoHours(), $process->getRpoHours(), $readiness['lastAchievedRtoHours'], $readiness['lastAchievedRpoHours'],
                 $this->yesNo($readiness['rtoMet']), $this->yesNo($readiness['rpoMet']), null !== $process->getBcpProcedure() ? 'Oui' : 'Non', null !== $process->getDrpProcedure() ? 'Oui' : 'Non',
                 $readiness['lastExerciseAt'], $process->getNextExerciseAt(), self::READINESS[$readiness['level']] ?? $readiness['level'],
-                implode(', ', array_map(static fn (array $issue): string => ContinuityReadiness::ISSUE_LABELS['fr'][$issue['code']] ?? $issue['code'], $readiness['issues'])),
-                implode(', ', $process->getDependencies()), $process->getBusinessImpact(),
+                implode(', ', array_map(static fn (array $issue): string => (ContinuityReadiness::ISSUE_LABELS['fr'][$issue['code']] ?? $issue['code']).(isset($issue['subject']) ? ' ('.$issue['subject'].')' : ''), $readiness['issues'])),
+                implode(', ', $process->getDependencies()), $this->names($process->getThirdParties()->toArray()), $process->getBusinessImpact(),
             ];
         }
 

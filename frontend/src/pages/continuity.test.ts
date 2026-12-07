@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   issueLabels,
+  issueText,
   optionalHours,
   summarizeContinuity,
   type ContinuityReadiness,
@@ -24,7 +25,9 @@ describe("summarizeContinuity", () => {
     const summary = summarizeContinuity([
       { readiness: readiness("OK", []) },
       { readiness: readiness("ALERT", ["NO_BCP", "RTO_NOT_MET"]) },
-      { readiness: readiness("ALERT", ["NO_BCP", "NO_DRP", "EXERCISE_OVERDUE"]) },
+      {
+        readiness: readiness("ALERT", ["NO_BCP", "NO_DRP", "EXERCISE_OVERDUE"]),
+      },
       { readiness: readiness("WARNING", ["RPO_NOT_MET"]) },
     ]);
     expect(summary).toEqual({
@@ -73,5 +76,22 @@ describe("issueLabels", () => {
     ]) {
       expect(issueLabels[code]).toBeTruthy();
     }
+  });
+});
+
+describe("issueText", () => {
+  it("names the supplier behind a supplier issue", () => {
+    expect(
+      issueText({
+        code: "SUPPLIER_NO_EXIT_PLAN",
+        severity: "HIGH",
+        subject: "Hébergeur cloud",
+      }),
+    ).toBe("Fournisseur sans plan de sortie : Hébergeur cloud");
+  });
+
+  it("keeps plain labels for issues without a supplier and falls back to the code", () => {
+    expect(issueText({ code: "NO_BCP", severity: "HIGH" })).toBe("PCA absent");
+    expect(issueText({ code: "UNKNOWN", severity: "LOW" })).toBe("UNKNOWN");
   });
 });

@@ -185,7 +185,7 @@ La classification agrège les changements par mois, domaine, action et contribut
 
 Le radar de maturité est indépendant du volume d'activité. Un domaine est explicitement évalué ou non évalué ; toute note évaluée, y compris 0, exige une justification. Les scores inférieurs ou égaux à 2 sont signalés comme faiblesses prioritaires et les domaines non évalués sont exclus de la moyenne. La mise à jour exige `ROLE_RISK_MANAGER`, tandis que la lecture suit les droits du rapport annuel. L'instantané annuel incorpore l'évaluation en vigueur afin de conserver la situation observée au moment de la génération. Les instantanés `ANNUAL_REPORT` ne sont ni créables ni modifiables par les endpoints opérationnels génériques.
 
-Le scheduler exécute `app:continuity:remind-exercises` (PCA/PRA : exercice en retard ou de plus d'un an, RTO/RPO non tenu ; une relance par semaine et par processus) et `app:operations:remind`. Une tâche active attribuée et arrivée dans sa fenêtre de rappel produit au plus une relance par jour via la file transactionnelle de notifications.
+Le scheduler exécute `app:continuity:remind-exercises` (PCA/PRA : exercice en retard ou de plus d'un an, RTO/RPO non tenu, fournisseur critique sans plan de sortie ou au contrat échu ; une relance par semaine et par processus) et `app:operations:remind`. Une tâche active attribuée et arrivée dans sa fenêtre de rappel produit au plus une relance par jour via la file transactionnelle de notifications.
 
 ## Décision et différenciation P2
 
@@ -342,6 +342,7 @@ Les schémas obligatoires varient selon le type : traitement RGPD, AIPD, violati
 ## Documents ISMS
 
 - `GET|POST /api/isms-documents` : registre visible et création ;
+- `GET /api/onboarding` : parcours de mise en route (10 étapes : équipe, périmètre, actifs, mesures, risques, conformité, fournisseurs, continuité, documents, actions), état déduit de ce qui existe, étape suivante conseillée ;
 - `GET /api/isms-documents/mandatory` : informations documentées exigées par ISO/IEC 27001 (chapitres 4.3 à 10.2) rapprochées des documents par titre et catégorie : couvert (approuvé et à jour), en cours, revue en retard ou manquant ;
 - `GET /api/isms-documents/collaborators` : utilisateurs actifs sélectionnables comme propriétaire ou ACL ;
 - `GET|PUT|DELETE /api/isms-documents/{id}` : détail, nouvelle version et suppression ;

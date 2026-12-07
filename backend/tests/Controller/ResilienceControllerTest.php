@@ -203,6 +203,36 @@ final class ResilienceControllerTest extends WebTestCase
         self::assertStringNotContainsString('confidentiel', json_encode($contextual, JSON_THROW_ON_ERROR));
     }
 
+    public function testAProcessDependsOnSuppliersWhoseWeaknessesShowInItsReadiness(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $supplier = new \App\Entity\ThirdParty($this->manager->getOrganization(), $this->manager, 'Hébergeur cloud', 'CRITICAL');
+        $entityManager->persist($supplier);
+        $entityManager->flush();
+
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes', $this->processInput(['name' => 'Commande', 'thirdPartyIds' => [$supplier->getId()]]));
+        self::assertResponseStatusCodeSame(201);
+        $process = $this->payload();
+        self::assertSame('Hébergeur cloud', $process['thirdParties'][0]['name']);
+        self::assertFalse($process['thirdParties'][0]['hasExitPlan']);
+        $issues = array_column($process['readiness']['issues'], 'code');
+        self::assertContains('SUPPLIER_NO_EXIT_PLAN', $issues);
+        self::assertSame('Hébergeur cloud', $process['readiness']['issues'][array_search('SUPPLIER_NO_EXIT_PLAN', $issues, true)]['subject']);
+
+        $this->client->request('GET', '/api/third-parties');
+        self::assertSame('Commande', $this->payload()[0]['dependentProcesses'][0]['name'], 'Le fournisseur indique les processus qui dépendent de lui.');
+
+        $this->client->jsonRequest('PUT', '/api/resilience/continuity-processes/'.$process['id'], $this->processInput(['name' => 'Commande', 'thirdPartyIds' => []]));
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->payload()['thirdParties']);
+
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes', $this->processInput(['thirdPartyIds' => [999999]]));
+        self::assertResponseStatusCodeSame(422);
+
+        $this->client->request('GET', '/api/exports/registers/continuity.csv');
+        self::assertStringContainsString('Fournisseurs', (string) $this->client->getResponse()->getContent());
+    }
+
     /** @return array<mixed> */
     private function payload(): array
     {

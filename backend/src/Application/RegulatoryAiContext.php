@@ -80,7 +80,7 @@ final readonly class RegulatoryAiContext
         $withoutExercise = 0;
         $attention = [];
         foreach ($this->processes->findVisibleTo($actor) as $process) {
-            $readiness = $this->continuityReadiness->evaluate($process->getCriticality(), $process->getRtoHours(), $process->getRpoHours(), null !== $process->getBcpProcedure(), null !== $process->getDrpProcedure(), $process->getNextExerciseAt(), $process->getExercises(), $now);
+            $readiness = $this->continuityReadiness->forProcess($process, $now);
             ++$levels[$readiness['level']];
             $codes = array_column($readiness['issues'], 'code');
             $rtoNotMet += in_array('RTO_NOT_MET', $codes, true) ? 1 : 0;

@@ -9,6 +9,7 @@ import {
 } from "@mui/icons-material";
 import {
   Alert,
+  Autocomplete,
   Button,
   Card,
   CardActions,
@@ -34,11 +35,12 @@ import { ExportMenu } from "../components/ExportMenu";
 import { useConfirmation } from "../components/confirmation-context";
 import type { Scope, User } from "../api/types";
 import {
-  issueLabels,
+  issueText,
   levelLabels,
   optionalHours,
   summarizeContinuity,
   type ContinuityReadiness,
+  type ContinuitySupplier,
 } from "./continuity";
 import { enumLabel } from "../i18n/enumLabel";
 
@@ -87,6 +89,7 @@ type Process = {
   rtoHours: number;
   rpoHours: number;
   dependencies: string[];
+  thirdParties: ContinuitySupplier[];
   businessImpact: string;
   bcpProcedure: string | null;
   drpProcedure: string | null;
@@ -137,6 +140,12 @@ export function ResiliencePage({
     queryKey: ["users"],
     queryFn: async () => (await api.get<User[]>("/users")).data,
   });
+  const suppliers = useQuery({
+    queryKey: ["third-parties", "continuity-selector"],
+    queryFn: async () =>
+      (await api.get<Array<{ id: number; name: string }>>("/third-parties"))
+        .data,
+  });
   const scopes = useQuery({
     queryKey: ["scopes"],
     queryFn: async () => (await api.get<Scope[]>("/scopes")).data,
@@ -181,6 +190,7 @@ export function ResiliencePage({
     rtoHours: "4",
     rpoHours: "1",
     dependencies: "",
+    thirdPartyIds: [] as number[],
     businessImpact: "",
     bcpProcedure: "",
     drpProcedure: "",
@@ -237,6 +247,7 @@ export function ResiliencePage({
           rtoHours: Number(processForm.rtoHours),
           rpoHours: Number(processForm.rpoHours),
           dependencies: split(processForm.dependencies),
+          thirdPartyIds: processForm.thirdPartyIds,
           nextExerciseAt: processForm.nextExerciseAt || null,
         };
         return selectedProcess
@@ -328,6 +339,7 @@ export function ResiliencePage({
             rtoHours: String(item.rtoHours),
             rpoHours: String(item.rpoHours),
             dependencies: item.dependencies.join(", "),
+            thirdPartyIds: item.thirdParties.map((party) => party.id),
             businessImpact: item.businessImpact,
             bcpProcedure: item.bcpProcedure ?? "",
             drpProcedure: item.drpProcedure ?? "",
@@ -342,6 +354,7 @@ export function ResiliencePage({
             rtoHours: "4",
             rpoHours: "1",
             dependencies: "",
+            thirdPartyIds: [],
             businessImpact: "",
             bcpProcedure: "",
             drpProcedure: "",
@@ -602,13 +615,28 @@ export function ResiliencePage({
                       <Stack direction="row" gap={0.5} flexWrap="wrap">
                         {item.readiness.issues.map((issue) => (
                           <Chip
-                            key={issue.code}
+                            key={`${issue.code}-${issue.subject ?? ""}`}
                             size="small"
                             variant="outlined"
                             color={
                               issue.severity === "HIGH" ? "error" : "warning"
                             }
-                            label={issueLabels[issue.code] ?? issue.code}
+                            label={issueText(issue)}
+                          />
+                        ))}
+                      </Stack>
+                    )}
+                    {item.thirdParties.length > 0 && (
+                      <Stack direction="row" gap={0.5} flexWrap="wrap">
+                        <Typography variant="caption" color="text.secondary">
+                          Fournisseurs :
+                        </Typography>
+                        {item.thirdParties.map((party) => (
+                          <Chip
+                            key={party.id}
+                            size="small"
+                            label={`${party.name} · ${enumLabel(party.criticality)}`}
+                            color={party.hasExitPlan ? "default" : "warning"}
                           />
                         ))}
                       </Stack>
@@ -1052,6 +1080,30 @@ export function ResiliencePage({
                       dependencies: e.target.value,
                     })
                   }
+                />
+                <Autocomplete
+                  multiple
+                  options={suppliers.data ?? []}
+                  getOptionLabel={(option) => option.name}
+                  isOptionEqualToValue={(option, value) =>
+                    option.id === value.id
+                  }
+                  value={(suppliers.data ?? []).filter((party) =>
+                    processForm.thirdPartyIds.includes(party.id),
+                  )}
+                  onChange={(_, selected) =>
+                    setProcessForm({
+                      ...processForm,
+                      thirdPartyIds: selected.map((party) => party.id),
+                    })
+                  }
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      label="Fournisseurs dont dépend ce processus"
+                      helperText="Leur plan de sortie, leur contrat et leur évaluation conditionnent la reprise d’activité."
+                    />
+                  )}
                 />
                 <TextField
                   multiline

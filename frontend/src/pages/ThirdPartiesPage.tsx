@@ -56,6 +56,8 @@ type ThirdParty = {
   riskSummary: string | null;
   compensatingMeasures: string | null;
   owner: { id: number; name: string };
+  /** Processus de continuité (PCA/PRA) qui dépendent de ce tiers. */
+  dependentProcesses?: Array<{ id: number; name: string; criticality: string }>;
   assessments: Array<{
     id: number;
     title: string;
@@ -507,13 +509,19 @@ export function ThirdPartiesPage() {
         </Stack>
         <Stack direction="row" gap={1} alignItems="flex-start">
           <ExportMenu
-            registers={[{ id: "third-parties", label: "Tiers et fournisseurs" }]}
+            registers={[
+              { id: "third-parties", label: "Tiers et fournisseurs" },
+            ]}
           />
-        {canManage && (
-          <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
-            {english ? "Add a third party" : "Ajouter un tiers"}
-          </Button>
-        )}
+          {canManage && (
+            <Button
+              variant="contained"
+              startIcon={<Add />}
+              onClick={openCreate}
+            >
+              {english ? "Add a third party" : "Ajouter un tiers"}
+            </Button>
+          )}
         </Stack>
       </Stack>
 
@@ -837,6 +845,16 @@ export function ThirdPartiesPage() {
                           : "Évaluation prévue dans les 30 jours."}
                       </Alert>
                     )}
+                  {(item.dependentProcesses?.length ?? 0) > 0 && (
+                    <Alert severity="info">
+                      {english
+                        ? "Business processes depending on this supplier: "
+                        : "Processus qui dépendent de ce tiers : "}
+                      {item.dependentProcesses
+                        ?.map((process) => process.name)
+                        .join(", ")}
+                    </Alert>
+                  )}
                   {item.status !== "TERMINATED" && !item.contactEmail && (
                     <Alert severity="info">
                       {english

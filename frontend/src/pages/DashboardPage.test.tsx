@@ -20,7 +20,7 @@ afterEach(() => {
 describe("DashboardPage exports", () => {
   it("télécharge le classeur Excel authentifié depuis le bouton Actions", async () => {
     const get = vi.spyOn(api, "get");
-    get.mockResolvedValueOnce({
+    const snapshot = {
       data: {
         summary: {
           totalRisks: 1,
@@ -36,14 +36,19 @@ describe("DashboardPage exports", () => {
         topRisks: [],
         dueActions: [],
       },
-    });
-    get.mockResolvedValueOnce({
+    };
+    const workbook = {
       data: new Blob(["xlsx"], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       }),
       headers: {
         "content-disposition": 'attachment; filename="actions-2026-08-23.xlsx"',
       },
+    };
+    get.mockImplementation(async (url: string) => {
+      if (url === "/onboarding")
+        return { data: { steps: [], done: 0, total: 0, next: null } };
+      return url.startsWith("/exports/") ? workbook : snapshot;
     });
     vi.stubGlobal("URL", {
       createObjectURL: vi.fn(() => "blob:export"),

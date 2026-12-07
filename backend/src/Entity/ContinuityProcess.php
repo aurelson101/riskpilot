@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Repository\ContinuityProcessRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ContinuityProcessRepository::class)] #[ORM\Table(name: 'continuity_processes')]
@@ -24,6 +26,7 @@ class ContinuityProcess
     #[ORM\Column(type: 'text', nullable: true)] private ?string $bcpProcedure = null;
     #[ORM\Column(type: 'text', nullable: true)] private ?string $drpProcedure = null;
     /** @var list<array{date: string, scenario: string, participants: list<string>, result: string, gaps: list<string>, improvements: list<string>, achievedRtoHours?: ?int, achievedRpoHours?: ?int}> */ #[ORM\Column(type: 'json')] private array $exercises = [];
+    /** @var Collection<int, ThirdParty> Fournisseurs dont dépend le processus (leur plan de sortie et leur contrat conditionnent le PRA). */ #[ORM\ManyToMany(targetEntity: ThirdParty::class)] #[ORM\JoinTable(name: 'continuity_process_third_parties')] private Collection $thirdParties;
     #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $nextExerciseAt = null;
     #[ORM\Column] private \DateTimeImmutable $updatedAt;
     /** @param list<string> $dependencies */
@@ -41,7 +44,23 @@ class ContinuityProcess
         $this->rpoHours = $rpoHours;
         $this->dependencies = $dependencies;
         $this->businessImpact = trim($businessImpact);
+        $this->thirdParties = new ArrayCollection();
         $this->updatedAt = new \DateTimeImmutable();
+    }
+
+    /** @return Collection<int, ThirdParty> */
+    public function getThirdParties(): Collection
+    {
+        return $this->thirdParties;
+    }
+
+    /** @param list<ThirdParty> $thirdParties */
+    public function setThirdParties(array $thirdParties): void
+    {
+        $this->thirdParties->clear();
+        foreach ($thirdParties as $thirdParty) {
+            $this->thirdParties->add($thirdParty);
+        }
     }
 
     public function getId(): ?int

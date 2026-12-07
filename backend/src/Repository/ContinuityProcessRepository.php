@@ -22,6 +22,16 @@ use Doctrine\Persistence\ManagerRegistry;
         return $this->findBy(['organization' => $actor->getOrganization()], ['criticality' => 'DESC']);
     }
 
+    /**
+     * Processus qui dépendent de ce fournisseur : ce qui tombe si le fournisseur tombe.
+     *
+     * @return list<ContinuityProcess>
+     */
+    public function findDependingOn(\App\Entity\ThirdParty $thirdParty): array
+    {
+        return $this->createQueryBuilder('p')->innerJoin('p.thirdParties', 't')->andWhere('t = :thirdParty')->setParameter('thirdParty', $thirdParty)->orderBy('p.name', 'ASC')->getQuery()->getResult();
+    }
+
     public function findOneVisibleTo(int $id, User $actor): ?ContinuityProcess
     {
         return $this->findOneBy(['id' => $id, 'organization' => $actor->getOrganization()]);

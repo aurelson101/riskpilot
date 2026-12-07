@@ -23,6 +23,7 @@ import {
   Tooltip,
 } from "recharts";
 import { api } from "../api/client";
+import { OnboardingPanel } from "../components/OnboardingPanel";
 import { downloadApiFile } from "../api/download";
 import type { Dashboard, RiskLevel } from "../api/types";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
@@ -94,6 +95,7 @@ export function DashboardPage() {
   };
   return (
     <Stack spacing={3}>
+      <OnboardingPanel />
       <Stack
         direction={{ xs: "column", sm: "row" }}
         justifyContent="space-between"
