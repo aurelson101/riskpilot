@@ -9,6 +9,7 @@ import {
   ReportProblemOutlined,
   ShieldOutlined,
   AssessmentOutlined,
+  CompareArrowsOutlined,
   GridViewOutlined,
   VerifiedUserOutlined,
   TaskAltOutlined,
@@ -108,6 +109,11 @@ const RisksPage = lazy(() =>
 const RiskMatrixPage = lazy(() =>
   import("./pages/RiskMatrixPage").then((module) => ({
     default: module.RiskMatrixPage,
+  })),
+);
+const RiskSimulationPage = lazy(() =>
+  import("./pages/RiskSimulationPage").then((module) => ({
+    default: module.RiskSimulationPage,
   })),
 );
 const ActionsPage = lazy(() =>
@@ -445,6 +451,7 @@ function Layout() {
     "/analysis-workspace",
     "/ebios",
     "/risk-matrix",
+    "/risk-simulation",
   ].some((path) => location.pathname === path);
   const catalogActive = [
     "/scopes",
@@ -538,6 +545,7 @@ function Layout() {
     "/ebios": "EBIOS Risk Manager",
     "/indicators": "Indicateurs",
     "/risk-matrix": "Matrice des risques",
+    "/risk-simulation": "Simulation de traitement",
     "/scopes": "Périmètres",
     "/assets": "Actifs",
     "/assets/hardware": "Actifs matériels",
@@ -655,6 +663,12 @@ function Layout() {
               path="/risk-matrix"
               label="Matrice des risques"
               icon={<GridViewOutlined fontSize="small" />}
+            />
+            <NavItem
+              nested
+              path="/risk-simulation"
+              label="Simulation de traitement"
+              icon={<CompareArrowsOutlined fontSize="small" />}
             />
           </NavGroup>
           <NavGroup
@@ -1140,6 +1154,10 @@ export default function App() {
                 />
                 <Route path="regulatory" element={<RegulatoryPage />} />
                 <Route path="risk-matrix" element={<RiskMatrixPage />} />
+                <Route
+                  path="risk-simulation"
+                  element={<RiskSimulationPage />}
+                />
                 <Route
                   path="scopes"
                   element={<InventoryPage kind="scopes" />}

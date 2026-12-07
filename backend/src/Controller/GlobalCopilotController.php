@@ -280,7 +280,7 @@ final readonly class GlobalCopilotController
             '/compliance' => ['Évaluations de conformité', 'Compliance assessments'],
             '/nis2' => ['Tableau de bord NIS2', 'NIS2 dashboard'], '/third-parties' => ['Tiers et fournisseurs', 'Third parties'],
             '/security-controls' => ['Mesures de sécurité', 'Security controls'],
-            '/resilience' => ['Incidents', 'Incidents'], '/continuity' => ['Continuité PCA / PRA (RTO, RPO, exercices)', 'BCP / DRP continuity (RTO, RPO, exercises)'],
+            '/resilience' => ['Incidents', 'Incidents'], '/risk-simulation' => ['Simulation de traitement des risques (avant / après)', 'Risk treatment simulation (before / after)'], '/continuity' => ['Continuité PCA / PRA (RTO, RPO, exercices)', 'BCP / DRP continuity (RTO, RPO, exercises)'],
             '/regulatory' => ['Vie privée et obligations', 'Privacy and regulatory records'],
             '/regulatory-notifications' => ['Notifications réglementaires (DORA, CRA, AI Act)', 'Regulatory notifications (DORA, CRA, AI Act)'],
             '/ai-governance' => ['Gouvernance IA et AI Act', 'AI governance and AI Act'],

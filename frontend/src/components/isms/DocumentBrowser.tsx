@@ -10,12 +10,18 @@ import {
 } from "@mui/icons-material";
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
   Card,
   CardActions,
   CardContent,
+  Checkbox,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControlLabel,
   Grid,
   IconButton,
@@ -23,6 +29,7 @@ import {
   List,
   ListItemButton,
   ListItemText,
+  Menu,
   MenuItem,
   Pagination,
   Paper,
@@ -42,7 +49,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
-import type { IsmsDocument } from "../../api/types";
+import type { IsmsDocument, User } from "../../api/types";
 import {
   activeFilterCount,
   categoryCounts,
@@ -58,6 +65,7 @@ import {
   type SortKey,
 } from "../../pages/ismsDocuments";
 
+export type BulkAction = "ARCHIVE" | "CATEGORY" | "CLASSIFICATION" | "OWNER";
 type ViewMode = "cards" | "list";
 const VIEW_KEY = "riskpilot.isms.view";
 const SIZE_KEY = "riskpilot.isms.pageSize";
@@ -101,6 +109,8 @@ export function DocumentBrowser({
   onCategoryChange,
   onOpen,
   onEdit,
+  collaborators,
+  onBulk,
 }: {
   documents: IsmsDocument[];
   loading: boolean;
@@ -110,6 +120,13 @@ export function DocumentBrowser({
   onCategoryChange: (category: string | null) => void;
   onOpen: (document: IsmsDocument) => void;
   onEdit: (document: IsmsDocument) => void;
+  collaborators: Array<Pick<User, "id" | "firstName" | "lastName">>;
+  /** Applique une action groupée ; la page confirme, appelle l'API et affiche le résultat. */
+  onBulk: (
+    action: BulkAction,
+    value: string | number | null,
+    ids: number[],
+  ) => Promise<void>;
 }) {
   const [filters, setFilters] = useState<DocumentFilters>(emptyFilters);
   const [sortKey, setSortKey] = useState<SortKey>("updatedAt");
@@ -121,6 +138,13 @@ export function DocumentBrowser({
     Number(readStored(SIZE_KEY, ["12", "24", "48"] as const, "12")),
   );
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkDialog, setBulkDialog] = useState<"CATEGORY" | "OWNER" | null>(
+    null,
+  );
+  const [bulkValue, setBulkValue] = useState("");
+  const [classMenu, setClassMenu] = useState<HTMLElement | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // La catégorie vient de l'adresse (lien partageable) : on la fait entrer dans les filtres.
   const effective: DocumentFilters = { ...filters, category };
@@ -138,8 +162,42 @@ export function DocumentBrowser({
   const pageData = paginate(results, page, pageSize);
   const activeCount = activeFilterCount(effective);
 
-  useEffect(() => setPage(1), [filters, category, pageSize]);
+  // Une sélection ne survit pas à un changement de filtre : on n'agit jamais sur des documents qu'on ne voit plus.
+  useEffect(() => {
+    setPage(1);
+    setSelected(new Set());
+  }, [filters, category, pageSize]);
 
+  const toggleSelected = (id: number) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const pageIds = pageData.items.map((item) => item.id);
+  const allOnPage =
+    pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+  const togglePage = () =>
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const id of pageIds) {
+        if (allOnPage) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  const runBulk = async (action: BulkAction, value: string | number | null) => {
+    setBulkBusy(true);
+    try {
+      await onBulk(action, value, [...selected]);
+      setSelected(new Set());
+      setBulkDialog(null);
+      setBulkValue("");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
   const update = (patch: Partial<DocumentFilters>) =>
     setFilters((current) => ({ ...current, ...patch }));
   const reset = () => {
@@ -373,6 +431,90 @@ export function DocumentBrowser({
             )}
           </Stack>
 
+          {selected.size > 0 && (
+            <Paper
+              variant="outlined"
+              sx={{ p: 1.5, borderColor: "primary.main" }}
+              role="toolbar"
+              aria-label="Actions groupées"
+            >
+              <Stack
+                direction={{ xs: "column", md: "row" }}
+                gap={1}
+                alignItems={{ md: "center" }}
+              >
+                <Typography fontWeight={700} sx={{ flex: 1 }}>
+                  {`${selected.size} document(s) sélectionné(s)`}
+                  {results.length > selected.size && (
+                    <Button
+                      size="small"
+                      onClick={() =>
+                        setSelected(new Set(results.map((item) => item.id)))
+                      }
+                    >
+                      {`Sélectionner les ${results.length} résultats`}
+                    </Button>
+                  )}
+                </Typography>
+                <Stack direction="row" gap={1} flexWrap="wrap">
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={bulkBusy}
+                    onClick={() => setBulkDialog("CATEGORY")}
+                  >
+                    Changer de catégorie
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={bulkBusy}
+                    onClick={(event) => setClassMenu(event.currentTarget)}
+                  >
+                    Changer de classification
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={bulkBusy}
+                    onClick={() => setBulkDialog("OWNER")}
+                  >
+                    Changer de propriétaire
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="error"
+                    disabled={bulkBusy}
+                    onClick={() => void runBulk("ARCHIVE", null)}
+                  >
+                    Archiver
+                  </Button>
+                  <Button size="small" onClick={() => setSelected(new Set())}>
+                    Tout désélectionner
+                  </Button>
+                </Stack>
+              </Stack>
+              <Menu
+                anchorEl={classMenu}
+                open={classMenu !== null}
+                onClose={() => setClassMenu(null)}
+              >
+                {Object.entries(classificationLabels).map(([value, label]) => (
+                  <MenuItem
+                    key={value}
+                    onClick={() => {
+                      setClassMenu(null);
+                      void runBulk("CLASSIFICATION", value);
+                    }}
+                  >
+                    {label}
+                  </MenuItem>
+                ))}
+              </Menu>
+            </Paper>
+          )}
+
           {!loading && pageData.total === 0 && (
             <Alert severity="info">
               Aucun document ne correspond à ces critères.
@@ -397,7 +539,20 @@ export function DocumentBrowser({
                         justifyContent="space-between"
                         gap={1}
                       >
-                        <Typography variant="h6">{item.title}</Typography>
+                        <Checkbox
+                          size="small"
+                          sx={{ mt: -0.5, ml: -1 }}
+                          checked={selected.has(item.id)}
+                          onChange={() => toggleSelected(item.id)}
+                          slotProps={{
+                            input: {
+                              "aria-label": `Sélectionner ${item.title}`,
+                            },
+                          }}
+                        />
+                        <Typography variant="h6" sx={{ flex: 1 }}>
+                          {item.title}
+                        </Typography>
                         <Chip size="small" label={`v${item.currentVersion}`} />
                       </Stack>
                       <Stack
@@ -454,6 +609,19 @@ export function DocumentBrowser({
               <Table size="small" aria-label="Documents">
                 <TableHead>
                   <TableRow>
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        size="small"
+                        checked={allOnPage}
+                        indeterminate={
+                          !allOnPage && pageIds.some((id) => selected.has(id))
+                        }
+                        onChange={togglePage}
+                        slotProps={{
+                          input: { "aria-label": "Sélectionner la page" },
+                        }}
+                      />
+                    </TableCell>
                     {(
                       [
                         ["title", "Titre"],
@@ -510,7 +678,23 @@ export function DocumentBrowser({
                 </TableHead>
                 <TableBody>
                   {pageData.items.map((item) => (
-                    <TableRow key={item.id} hover>
+                    <TableRow
+                      key={item.id}
+                      hover
+                      selected={selected.has(item.id)}
+                    >
+                      <TableCell padding="checkbox">
+                        <Checkbox
+                          size="small"
+                          checked={selected.has(item.id)}
+                          onChange={() => toggleSelected(item.id)}
+                          slotProps={{
+                            input: {
+                              "aria-label": `Sélectionner ${item.title}`,
+                            },
+                          }}
+                        />
+                      </TableCell>
                       <TableCell>
                         <Button
                           onClick={() => onOpen(item)}
@@ -596,6 +780,67 @@ export function DocumentBrowser({
           <Box />
         </Stack>
       </Grid>
+
+      <Dialog
+        open={bulkDialog !== null}
+        onClose={() => setBulkDialog(null)}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>
+          {bulkDialog === "OWNER"
+            ? `Changer le propriétaire de ${selected.size} document(s)`
+            : `Changer la catégorie de ${selected.size} document(s)`}
+        </DialogTitle>
+        <DialogContent>
+          {bulkDialog === "OWNER" ? (
+            <TextField
+              select
+              fullWidth
+              margin="dense"
+              label="Nouveau propriétaire"
+              value={bulkValue}
+              onChange={(event) => setBulkValue(event.target.value)}
+            >
+              {collaborators.map((person) => (
+                <MenuItem key={person.id} value={String(person.id)}>
+                  {`${person.firstName} ${person.lastName}`}
+                </MenuItem>
+              ))}
+            </TextField>
+          ) : (
+            <Autocomplete
+              freeSolo
+              options={categories.map((item) => item.category)}
+              inputValue={bulkValue}
+              onInputChange={(_, value) => setBulkValue(value)}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  margin="dense"
+                  label="Catégorie"
+                  helperText="Choisissez une catégorie ou saisissez-en une nouvelle"
+                />
+              )}
+            />
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setBulkDialog(null)}>Annuler</Button>
+          <Button
+            variant="contained"
+            disabled={bulkBusy || bulkValue.trim() === ""}
+            onClick={() =>
+              void runBulk(
+                bulkDialog === "OWNER" ? "OWNER" : "CATEGORY",
+                bulkDialog === "OWNER" ? Number(bulkValue) : bulkValue.trim(),
+              )
+            }
+          >
+            Appliquer
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Grid>
   );
 }

@@ -56,6 +56,71 @@ final readonly class IsmsDocumentController
         return new JsonResponse($this->mandatory->evaluate($documents));
     }
 
+    /**
+     * Action groupée sur une sélection de documents : archiver, changer de catégorie, de classification ou de propriétaire.
+     * Chaque document est contrôlé à part (le même droit que l'action individuelle) : ceux que l'utilisateur ne peut pas
+     * modifier sont signalés et ignorés, sans bloquer les autres.
+     */
+    #[Route('/bulk', methods: ['POST'])]
+    public function bulk(Request $request): JsonResponse
+    {
+        $actor = $this->currentUser->get();
+        $input = $this->input($request);
+        $ids = $input['ids'] ?? null;
+        $action = $input['action'] ?? null;
+        $value = $input['value'] ?? null;
+        if (!is_array($ids) || [] === $ids || count($ids) > 200 || array_filter($ids, static fn (mixed $id): bool => !is_int($id)) !== []
+            || !is_string($action) || !in_array($action, ['ARCHIVE', 'CATEGORY', 'CLASSIFICATION', 'OWNER'], true)) {
+            return $this->invalid('Sélection ou action invalide (200 documents au plus).');
+        }
+        $owner = null;
+        if ('CATEGORY' === $action && (!is_string($value) || '' === trim($value) || mb_strlen($value) > 80)) {
+            return $this->invalid('Une catégorie valide est requise (80 caractères au plus).');
+        }
+        if ('CLASSIFICATION' === $action && (!is_string($value) || !in_array($value, IsmsDocument::CLASSIFICATIONS, true))) {
+            return $this->invalid('Classification invalide.');
+        }
+        if ('OWNER' === $action) {
+            $owner = is_int($value) ? $this->users->findOneBy(['id' => $value, 'organization' => $actor->getOrganization(), 'status' => User::STATUS_ACTIVE]) : null;
+            if (!$owner instanceof User) {
+                return $this->invalid('Propriétaire invalide.');
+            }
+        }
+        $updated = 0;
+        $skipped = [];
+        foreach (array_unique($ids) as $id) {
+            $document = $this->find($id, $actor);
+            if (null === $document || !$this->access->canRead($document, $actor)) {
+                $skipped[] = ['id' => $id, 'reason' => 'NOT_FOUND'];
+                continue;
+            }
+            // Changer la catégorie demande le droit d'édition ; le reste engage la gouvernance du document.
+            if ('CATEGORY' === $action ? !$this->access->canEdit($document, $actor) : !$this->access->canManage($document, $actor)) {
+                $skipped[] = ['id' => $id, 'reason' => 'FORBIDDEN'];
+                continue;
+            }
+            $category = 'CATEGORY' === $action ? trim((string) $value) : $document->getCategory();
+            $status = 'ARCHIVE' === $action ? 'ARCHIVED' : $document->getStatus();
+            $classification = 'CLASSIFICATION' === $action ? (string) $value : $document->getClassification();
+            $changed = $document->updateMetadata($document->getTitle(), $category, $status, $classification, $document->getVisibility(), $owner ?? $document->getOwner());
+            if (!$changed) {
+                $skipped[] = ['id' => $id, 'reason' => 'UNCHANGED'];
+                continue;
+            }
+            $document->recordRevision($actor, 'Action groupée : '.match ($action) {
+                'ARCHIVE' => 'archivage',
+                'CATEGORY' => 'changement de catégorie',
+                'CLASSIFICATION' => 'changement de classification',
+                default => 'changement de propriétaire',
+            });
+            ++$updated;
+        }
+        $this->entityManager->flush();
+        $request->attributes->set('_audit_after', [['action' => $action, 'requested' => count($ids), 'updated' => $updated]]);
+
+        return new JsonResponse(['updated' => $updated, 'skipped' => $skipped]);
+    }
+
     /** Modèles de départ pour les documents exigés par ISO/IEC 27001, dans la langue de l'utilisateur. */
     #[Route('/templates', methods: ['GET'])]
     public function templates(): JsonResponse

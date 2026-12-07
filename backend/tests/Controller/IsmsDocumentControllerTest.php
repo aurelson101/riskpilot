@@ -363,6 +363,63 @@ final class IsmsDocumentControllerTest extends WebTestCase
         self::assertSame('IN_PROGRESS', array_column($this->payload()['items'], 'state', 'key')['POLICY'], 'Le brouillon créé fait avancer la liste de contrôle.');
     }
 
+    public function testBulkActionsApplyPerDocumentAndReportWhatWasSkipped(): void
+    {
+        $this->authenticate($this->admin);
+        $a = $this->createDocument('Procédure A', 'Procédure');
+        $b = $this->createDocument('Procédure B', 'Procédure');
+        $this->json('PUT', '/api/isms-documents/'.$b['id'], ['title' => 'Procédure B', 'category' => 'Procédure', 'status' => 'ARCHIVED', 'content' => 'Contenu']);
+        self::assertResponseIsSuccessful();
+
+        $this->json('POST', '/api/isms-documents/bulk', ['ids' => [$a['id'], $b['id'], 999999], 'action' => 'ARCHIVE']);
+        self::assertResponseIsSuccessful();
+        $result = $this->payload();
+        self::assertSame(1, $result['updated']);
+        self::assertEqualsCanonicalizing([['id' => $b['id'], 'reason' => 'UNCHANGED'], ['id' => 999999, 'reason' => 'NOT_FOUND']], $result['skipped']);
+        $this->client->request('GET', '/api/isms-documents/'.$a['id']);
+        self::assertSame('ARCHIVED', $this->payload()['status']);
+        self::assertSame(2, $this->payload()['currentVersion'], 'L’action groupée laisse une version dans l’historique.');
+
+        $c = $this->createDocument('Registre C', 'Registre');
+        $this->json('POST', '/api/isms-documents/bulk', ['ids' => [$c['id']], 'action' => 'CATEGORY', 'value' => '  Preuves  ']);
+        self::assertSame(1, $this->payload()['updated']);
+        $this->json('POST', '/api/isms-documents/bulk', ['ids' => [$c['id']], 'action' => 'CLASSIFICATION', 'value' => 'RESTRICTED']);
+        self::assertSame(1, $this->payload()['updated']);
+        $this->json('POST', '/api/isms-documents/bulk', ['ids' => [$c['id']], 'action' => 'OWNER', 'value' => $this->viewer->getId()]);
+        self::assertSame(1, $this->payload()['updated']);
+        $this->client->request('GET', '/api/isms-documents/'.$c['id']);
+        $document = $this->payload();
+        self::assertSame('Preuves', $document['category']);
+        self::assertSame('RESTRICTED', $document['classification']);
+        self::assertSame($this->viewer->getId(), $document['owner']['id']);
+    }
+
+    public function testBulkActionsRefuseMalformedRequestsAndRespectPermissionsAndTenants(): void
+    {
+        $this->authenticate($this->admin);
+        $document = $this->createDocument('Politique X');
+        foreach ([
+            ['ids' => [], 'action' => 'ARCHIVE'],
+            ['ids' => ['x'], 'action' => 'ARCHIVE'],
+            ['ids' => range(1, 201), 'action' => 'ARCHIVE'],
+            ['ids' => [$document['id']], 'action' => 'DELETE'],
+            ['ids' => [$document['id']], 'action' => 'CATEGORY', 'value' => ''],
+            ['ids' => [$document['id']], 'action' => 'CLASSIFICATION', 'value' => 'SECRET'],
+            ['ids' => [$document['id']], 'action' => 'OWNER', 'value' => $this->foreignUser->getId()],
+        ] as $body) {
+            $this->json('POST', '/api/isms-documents/bulk', $body);
+            self::assertResponseStatusCodeSame(422);
+        }
+
+        $this->authenticate($this->viewer);
+        $this->json('POST', '/api/isms-documents/bulk', ['ids' => [$document['id']], 'action' => 'ARCHIVE']);
+        self::assertSame([['id' => $document['id'], 'reason' => 'FORBIDDEN']], $this->payload()['skipped']);
+
+        $this->authenticate($this->foreignUser);
+        $this->json('POST', '/api/isms-documents/bulk', ['ids' => [$document['id']], 'action' => 'ARCHIVE']);
+        self::assertSame([['id' => $document['id'], 'reason' => 'NOT_FOUND']], $this->payload()['skipped'], 'Un document d’une autre organisation reste invisible.');
+    }
+
     private function authenticate(User $user): void
     {
         $this->client->setServerParameter('HTTP_AUTHORIZATION', 'Bearer '.$this->tokens->create($user));

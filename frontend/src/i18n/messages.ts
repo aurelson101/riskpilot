@@ -17,6 +17,10 @@ export const messages = {
     fr: "Archiver « {name} » ?",
     en: "Archive “{name}”?",
   },
+  "confirmation.archiveDocuments": {
+    fr: "Archiver {count} document(s) ? Leurs liens de partage seront révoqués et leur approbation retirée ; vous pourrez les remettre en brouillon ensuite.",
+    en: "Archive {count} document(s)? Their share links will be revoked and their approval removed; you can put them back to draft afterwards.",
+  },
   "confirmation.cancelAction": {
     fr: "Annuler « {name} » ?",
     en: "Cancel “{name}”?",

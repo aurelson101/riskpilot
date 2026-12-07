@@ -48,7 +48,10 @@ import { useAuth } from "../auth/useAuth";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
 import { useConfirmation } from "../components/confirmation-context";
 import { ExportMenu } from "../components/ExportMenu";
-import { DocumentBrowser } from "../components/isms/DocumentBrowser";
+import {
+  DocumentBrowser,
+  type BulkAction,
+} from "../components/isms/DocumentBrowser";
 import {
   classificationLabels,
   mandatoryStateLabels,
@@ -112,6 +115,7 @@ export function IsmsDocumentsPage() {
   const [form, setForm] = useState<DocumentForm>(emptyForm);
   const [tab, setTab] = useState(0);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [aclUserId, setAclUserId] = useState("");
   const [aclPermission, setAclPermission] = useState("READ");
   const [sharePassword, setSharePassword] = useState("");
@@ -214,6 +218,53 @@ export function IsmsDocumentsPage() {
       setError(message(caught));
     },
   });
+  const bulk = useMutation({
+    mutationFn: async (input: {
+      ids: number[];
+      action: BulkAction;
+      value: string | number | null;
+    }) =>
+      (
+        await api.post<{
+          updated: number;
+          skipped: Array<{ id: number; reason: string }>;
+        }>("/isms-documents/bulk", input)
+      ).data,
+    onSuccess: async (result) => {
+      await refresh();
+      const forbidden = result.skipped.filter(
+        (item) => item.reason === "FORBIDDEN",
+      ).length;
+      const unchanged = result.skipped.filter(
+        (item) => item.reason === "UNCHANGED",
+      ).length;
+      setNotice(
+        [
+          `${result.updated} document(s) mis à jour`,
+          unchanged ? `${unchanged} déjà dans cet état` : "",
+          forbidden ? `${forbidden} ignoré(s) faute de droits` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      );
+    },
+    onError: (caught) => setError(message(caught)),
+  });
+  const runBulk = async (
+    action: BulkAction,
+    value: string | number | null,
+    ids: number[],
+  ) => {
+    if (
+      action === "ARCHIVE" &&
+      !(await confirm({
+        message: "confirmation.archiveDocuments",
+        values: { count: ids.length },
+      }))
+    )
+      return;
+    await bulk.mutateAsync({ ids, action, value }).catch(() => undefined);
+  };
   const deleteFile = useMutation({
     mutationFn: (id: number) => api.delete(`/isms-documents/${id}/file`),
     onSuccess: refresh,
@@ -439,6 +490,11 @@ export function IsmsDocumentsPage() {
           {error}
         </Alert>
       )}
+      {notice && (
+        <Alert severity="success" onClose={() => setNotice("")}>
+          {notice}
+        </Alert>
+      )}
       {list.isError && (
         <Alert severity="error">Impossible de charger les documents.</Alert>
       )}
@@ -449,6 +505,8 @@ export function IsmsDocumentsPage() {
         locale={locale}
         category={selectedCategory}
         onCategoryChange={setCategory}
+        collaborators={users.data ?? []}
+        onBulk={runBulk}
         onOpen={(document) => {
           selectDocument(document.id);
           setTab(0);

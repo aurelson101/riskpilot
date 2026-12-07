@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -64,6 +65,11 @@ function renderBrowser(
     onCategoryChange: vi.fn(),
     onOpen: vi.fn(),
     onEdit: vi.fn(),
+    collaborators: [
+      { id: 1, firstName: "Alice", lastName: "Martin" },
+      { id: 2, firstName: "Bob", lastName: "Durand" },
+    ],
+    onBulk: vi.fn().mockResolvedValue(undefined),
     ...extra,
   };
   render(<DocumentBrowser {...props} />);
@@ -161,5 +167,83 @@ describe("DocumentBrowser", () => {
     expect(screen.getAllByRole("heading", { level: 6 })).toHaveLength(12);
     fireEvent.click(screen.getByRole("button", { name: "Go to page 3" }));
     expect(screen.getAllByRole("heading", { level: 6 })).toHaveLength(6);
+  });
+
+  it("runs bulk actions on the selected documents and clears the selection", async () => {
+    const props = renderBrowser();
+    expect(
+      screen.queryByRole("toolbar", { name: "Actions groupées" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByLabelText("Sélectionner Politique de sécurité"),
+    );
+    fireEvent.click(
+      screen.getByLabelText("Sélectionner Registre des incidents"),
+    );
+    expect(
+      screen.getByText("2 document(s) sélectionné(s)"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Archiver" }));
+    await waitFor(() =>
+      expect(props.onBulk).toHaveBeenCalledWith("ARCHIVE", null, [1, 3]),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("toolbar", { name: "Actions groupées" }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("changes the category of the selection through a dialog", async () => {
+    const props = renderBrowser();
+    fireEvent.click(
+      screen.getByLabelText("Sélectionner Procédure de sauvegarde"),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Changer de catégorie" }),
+    );
+    const apply = screen.getByRole("button", { name: "Appliquer" });
+    expect(apply).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Catégorie"), {
+      target: { value: "  Preuves " },
+    });
+    fireEvent.click(apply);
+    await waitFor(() =>
+      expect(props.onBulk).toHaveBeenCalledWith("CATEGORY", "Preuves", [2]),
+    );
+  });
+
+  it("changes the classification from a menu", async () => {
+    const props = renderBrowser();
+    fireEvent.click(
+      screen.getByLabelText("Sélectionner Politique de sécurité"),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Changer de classification" }),
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Restreint" }));
+    await waitFor(() =>
+      expect(props.onBulk).toHaveBeenCalledWith(
+        "CLASSIFICATION",
+        "RESTRICTED",
+        [1],
+      ),
+    );
+  });
+
+  it("selects a whole page in the list view and drops the selection when a filter changes", () => {
+    renderBrowser();
+    fireEvent.click(screen.getByRole("button", { name: "Affichage en liste" }));
+    fireEvent.click(screen.getByLabelText("Sélectionner la page"));
+    expect(
+      screen.getByText("3 document(s) sélectionné(s)"),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Rechercher"), {
+      target: { value: "sauvegarde" },
+    });
+    expect(
+      screen.queryByRole("toolbar", { name: "Actions groupées" }),
+    ).not.toBeInTheDocument();
   });
 });

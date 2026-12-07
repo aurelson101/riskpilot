@@ -2850,6 +2850,37 @@ const pairs: Array<[fr: string, en: string]> = [
   ["Mise en place du SMSI", "ISMS setup"],
   ["Facultatif", "Optional"],
   ["Créer depuis un modèle", "Create from a template"],
+  ["Simulation de traitement", "Treatment simulation"],
+  [
+    "Avant / après : l’effet des actions prévues sur vos risques. Rien n’est modifié.",
+    "Before / after: the effect of planned actions on your risks. Nothing is modified.",
+  ],
+  ["Score total actuel", "Current total score"],
+  ["Après les actions retenues", "After the selected actions"],
+  ["Cible (risque résiduel)", "Target (residual risk)"],
+  ["Points gagnés", "Points gained"],
+  ["Répartition des niveaux", "Level breakdown"],
+  ["Détail par risque", "Detail by risk"],
+  ["Risques à surveiller uniquement", "Risks to watch only"],
+  ["Couverture de la cible", "Target coverage"],
+  ["Coût des actions", "Action cost"],
+  ["Priorité sans aucune action retenue", "Priority with no action selected"],
+  ["Aucun risque à surveiller.", "No risk to watch."],
+  [
+    "Aucun risque actif à simuler. Créez des risques et des actions pour voir leur effet.",
+    "No active risk to simulate. Create risks and actions to see their effect.",
+  ],
+  [
+    "Aucune action ouverte n’est liée à ce risque. Créez-en une dans Plans d’action en l’associant à ce risque.",
+    "No open action is linked to this risk. Create one in Action plans and link it to this risk.",
+  ],
+  [
+    "Aucun coût n’est renseigné sur les actions retenues.",
+    "No cost is entered on the selected actions.",
+  ],
+  ["Niveau", "Level"],
+  ["Avant", "Before"],
+  ["Après", "After"],
 ];
 
 export const frToEn = new Map(pairs);
