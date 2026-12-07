@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { IsmsDocument } from "../api/types";
 import {
   activeFilterCount,
   categoryCounts,
@@ -48,7 +49,10 @@ describe("summarizeDocuments", () => {
   });
 });
 
-const entry = (title: string, extra: Record<string, unknown> = {}): never =>
+const entry = (
+  title: string,
+  extra: Record<string, unknown> = {},
+): IsmsDocument =>
   ({
     title,
     category: "Politique",
@@ -60,7 +64,7 @@ const entry = (title: string, extra: Record<string, unknown> = {}): never =>
     file: null,
     updatedAt: "2026-12-01T10:00:00Z",
     ...extra,
-  }) as never;
+  }) as unknown as IsmsDocument;
 
 describe("filterDocuments", () => {
   const docs = [
