@@ -219,7 +219,8 @@ describe("App", () => {
     );
     expect(screen.getByText("Tableau de bord NIS2")).toBeInTheDocument();
     expect(screen.getByText("Tiers et fournisseurs")).toBeInTheDocument();
-    expect(screen.getByText("Incidents et continuité")).toBeInTheDocument();
+    expect(screen.getByText("Continuité PCA / PRA")).toBeInTheDocument();
+    expect(screen.getByText("Incidents")).toBeInTheDocument();
     expect(screen.queryByText("Actifs")).not.toBeInTheDocument();
     fireEvent.mouseDown(screen.getByLabelText("Langue de l’interface"));
     fireEvent.click(await screen.findByRole("option", { name: "Anglais" }));

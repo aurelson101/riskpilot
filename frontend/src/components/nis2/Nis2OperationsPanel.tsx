@@ -238,8 +238,8 @@ export function Nis2OperationsPanel() {
             {incidents.length === 0 ? (
               <Alert severity="info">
                 Aucun incident significatif ou ouvert à suivre. Qualifiez un
-                incident de « significatif » dans Incidents et continuité pour
-                activer le calendrier.
+                incident de « significatif » dans Incidents pour activer le
+                calendrier.
               </Alert>
             ) : (
               <Table

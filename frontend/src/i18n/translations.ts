@@ -1116,6 +1116,15 @@ const pairs: Array<[fr: string, en: string]> = [
   ["Imprimer / Enregistrer en PDF", "Print / Save as PDF"],
   ["Télécharger le rapport PDF gouverné", "Download governed PDF report"],
   ["Incidents et continuité", "Incidents and continuity"],
+  ["Continuité PCA / PRA", "BCP / DRP continuity"],
+  [
+    "Déclaration, chronologie de crise et clôture des incidents",
+    "Incident reporting, crisis timeline and closure",
+  ],
+  [
+    "Analyse d’impact (BIA), objectifs RTO / RPO, plans PCA et PRA, exercices",
+    "Business impact analysis (BIA), RTO / RPO objectives, BCP and DRP plans, exercises",
+  ],
   ["Indicateur", "Indicator"],
   [
     "Inventaire des actifs métier et techniques",
@@ -2313,7 +2322,7 @@ const pairs: Array<[fr: string, en: string]> = [
     "The notification template could not be downloaded.",
   ],
   [
-    "Aucun incident significatif ou ouvert à suivre. Qualifiez un incident de « significatif » dans Incidents et continuité pour activer le calendrier.",
+    "Aucun incident significatif ou ouvert à suivre. Qualifiez un incident de « significatif » dans Incidents pour activer le calendrier.",
     "No significant or open incident to track. Mark an incident as “significant” in Incidents and continuity to enable the calendar.",
   ],
   ["Incident", "Incident"],

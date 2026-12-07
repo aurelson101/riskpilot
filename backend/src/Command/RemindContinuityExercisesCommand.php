@@ -52,7 +52,7 @@ final class RemindContinuityExercisesCommand extends Command
                 ? sprintf('Process "%s": %s.', $process->getName(), $details)
                 : sprintf('Processus « %s » : %s.', $process->getName(), $details);
             // Une relance par semaine et par processus : assez pour ne pas être oubliée, trop peu pour devenir du bruit.
-            $this->notifications->notify($owner, 'CONTINUITY_EXERCISE', $title, $message, '/resilience', implode('|', ['continuity', $process->getId(), $now->format('o-W'), implode(',', $codes)]));
+            $this->notifications->notify($owner, 'CONTINUITY_EXERCISE', $title, $message, '/continuity', implode('|', ['continuity', $process->getId(), $now->format('o-W'), implode(',', $codes)]));
             ++$count;
         }
         $this->entityManager->flush();

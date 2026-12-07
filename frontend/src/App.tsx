@@ -6,6 +6,7 @@ import {
   GppMaybeOutlined,
   DashboardOutlined,
   Logout,
+  ReportProblemOutlined,
   ShieldOutlined,
   AssessmentOutlined,
   GridViewOutlined,
@@ -474,6 +475,7 @@ function Layout() {
     "/regulatory",
     "/third-parties",
     "/resilience",
+    "/continuity",
   ].some((path) => location.pathname === path);
   const administrationActive = location.pathname.startsWith("/administration");
   const activeGroup = riskActive
@@ -550,7 +552,8 @@ function Layout() {
     "/regulatory-notifications": "Notifications réglementaires",
     "/security-controls": "Mesures de sécurité",
     "/third-parties": "Tiers et fournisseurs",
-    "/resilience": "Incidents et continuité",
+    "/resilience": "Incidents",
+    "/continuity": "Continuité PCA / PRA",
     "/regulatory": "Vie privée et obligations",
     "/vulnerabilities": "Vulnérabilités",
     "/notifications": "Notifications",
@@ -803,9 +806,15 @@ function Layout() {
             />
             <NavItem
               nested
-              path="/resilience"
-              label="Incidents et continuité"
+              path="/continuity"
+              label="Continuité PCA / PRA"
               icon={<ShieldOutlined fontSize="small" />}
+            />
+            <NavItem
+              nested
+              path="/resilience"
+              label="Incidents"
+              icon={<ReportProblemOutlined fontSize="small" />}
             />
           </NavGroup>
           <NavItem
@@ -1127,6 +1136,10 @@ export default function App() {
                 />
                 <Route path="third-parties" element={<ThirdPartiesPage />} />
                 <Route path="resilience" element={<ResiliencePage />} />
+                <Route
+                  path="continuity"
+                  element={<ResiliencePage view="continuity" />}
+                />
                 <Route path="regulatory" element={<RegulatoryPage />} />
                 <Route path="risk-matrix" element={<RiskMatrixPage />} />
                 <Route

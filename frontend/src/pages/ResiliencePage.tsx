@@ -111,7 +111,13 @@ const split = (value: string) =>
 const dateTimeLocal = (value: string | null) =>
   value ? value.slice(0, 16) : "";
 
-export function ResiliencePage() {
+/** `incidents` : gestion de crise ; `continuity` : analyse d'impact (BIA), PCA/PRA, RTO/RPO et exercices. */
+export function ResiliencePage({
+  view = "incidents",
+}: {
+  view?: "incidents" | "continuity";
+}) {
+  const showIncidents = view === "incidents";
   const locale = useInterfaceLocale();
   const confirm = useConfirmation();
   const { user } = useAuth();
@@ -387,36 +393,47 @@ export function ResiliencePage() {
       >
         <div>
           <Typography variant="h4" fontWeight={750}>
-            Incidents et continuité
+            {showIncidents ? "Incidents" : "Continuité PCA / PRA"}
           </Typography>
           <Typography color="text.secondary">
-            Chronologie de crise, BIA, PCA/PRA et exercices
+            {showIncidents
+              ? "Déclaration, chronologie de crise et clôture des incidents"
+              : "Analyse d’impact (BIA), objectifs RTO / RPO, plans PCA et PRA, exercices"}
           </Typography>
         </div>
         <Stack direction="row" gap={1} flexWrap="wrap">
           <ExportMenu
-            registers={[
-              { id: "continuity", label: "PCA / PRA (RTO – RPO)" },
-              { id: "continuity-exercises", label: "Exercices PCA / PRA" },
-              { id: "incidents", label: "Incidents" },
-            ]}
+            registers={
+              showIncidents
+                ? [{ id: "incidents", label: "Incidents" }]
+                : [
+                    { id: "continuity", label: "PCA / PRA (RTO – RPO)" },
+                    {
+                      id: "continuity-exercises",
+                      label: "Exercices PCA / PRA",
+                    },
+                  ]
+            }
           />
           {canManage && (
             <>
-              <Button
-                startIcon={<Add />}
-                variant="contained"
-                onClick={() => openIncident()}
-              >
-                Incident
-              </Button>
-              <Button
-                startIcon={<Add />}
-                variant="outlined"
-                onClick={() => openProcess()}
-              >
-                Processus BIA
-              </Button>
+              {showIncidents ? (
+                <Button
+                  startIcon={<Add />}
+                  variant="contained"
+                  onClick={() => openIncident()}
+                >
+                  Incident
+                </Button>
+              ) : (
+                <Button
+                  startIcon={<Add />}
+                  variant="contained"
+                  onClick={() => openProcess()}
+                >
+                  Processus BIA
+                </Button>
+              )}
             </>
           )}
         </Stack>
@@ -427,210 +444,221 @@ export function ResiliencePage() {
         </Alert>
       )}
       <Stack direction={{ xs: "column", sm: "row" }} gap={2}>
-        <Chip label={`${summary.open} incident(s) ouvert(s)`} />
-        <Chip
-          color={summary.critical ? "error" : "default"}
-          label={`${summary.critical} critique(s)`}
-        />
-        <Chip
-          color={summary.overdueExercises ? "warning" : "default"}
-          label={`${summary.overdueExercises} exercice(s) en retard`}
-        />
+        {showIncidents ? (
+          <>
+            <Chip label={`${summary.open} incident(s) ouvert(s)`} />
+            <Chip
+              color={summary.critical ? "error" : "default"}
+              label={`${summary.critical} critique(s)`}
+            />
+          </>
+        ) : (
+          <Chip
+            color={summary.overdueExercises ? "warning" : "default"}
+            label={`${summary.overdueExercises} exercice(s) en retard`}
+          />
+        )}
       </Stack>
       <Stack
         sx={{
           display: "grid",
-          gridTemplateColumns: { xs: "1fr", lg: "repeat(2, 1fr)" },
+          gridTemplateColumns: "1fr",
           gap: 2,
         }}
       >
-        <Stack spacing={1.5}>
-          <Typography variant="h6" fontWeight={750}>
-            Incidents
-          </Typography>
-          {incidents.data?.length === 0 && (
-            <Alert severity="info">Aucun incident déclaré.</Alert>
-          )}
-          {incidents.data?.map((item) => (
-            <Card variant="outlined" key={item.id}>
-              <CardContent>
-                <Stack spacing={1}>
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography fontWeight={700}>{item.title}</Typography>
-                    <Chip
-                      size="small"
-                      label={item.severity}
-                      color={
-                        item.severity === "CRITICAL"
-                          ? "error"
-                          : item.severity === "HIGH"
-                            ? "warning"
-                            : "default"
-                      }
-                    />
-                  </Stack>
-                  <Typography variant="body2">
-                    {item.status} · {item.owner.name}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {item.description}
-                  </Typography>
-                  <Typography variant="caption">
-                    {item.timeline.length} événement(s) · {item.evidence.length}{" "}
-                    preuve(s)
-                    {item.closedAt
-                      ? ` · Clos le ${new Date(item.closedAt).toLocaleDateString(locale)}`
-                      : ""}
-                  </Typography>
-                </Stack>
-              </CardContent>
-              {canManage && (
-                <CardActions>
-                  <Button
-                    size="small"
-                    startIcon={<EditOutlined />}
-                    onClick={() => openIncident(item)}
-                  >
-                    Modifier
-                  </Button>
-                  <Button
-                    size="small"
-                    startIcon={<HistoryOutlined />}
-                    onClick={() => {
-                      setSelectedIncident(item);
-                      setEvent("");
-                      setKind("timeline");
-                    }}
-                  >
-                    Chronologie
-                  </Button>
-                  <Button
-                    size="small"
-                    color="error"
-                    startIcon={<DeleteOutline />}
-                    onClick={() => void deleteItem("incident", item.id)}
-                  >
-                    Supprimer
-                  </Button>
-                </CardActions>
-              )}
-            </Card>
-          ))}
-        </Stack>
-        <Stack spacing={1.5}>
-          <Typography variant="h6" fontWeight={750}>
-            BIA et continuité
-          </Typography>
-          {processes.data && processes.data.length > 0 && (
-            <ContinuitySummary processes={processes.data} />
-          )}
-          {processes.data?.length === 0 && (
-            <Alert severity="info">Aucun processus métier analysé.</Alert>
-          )}
-          {processes.data?.map((item) => (
-            <Card variant="outlined" key={item.id}>
-              <CardContent>
-                <Stack spacing={1}>
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography fontWeight={700}>{item.name}</Typography>
-                    <Stack direction="row" gap={0.5}>
+        {showIncidents && (
+          <Stack spacing={1.5}>
+            <Typography variant="h6" fontWeight={750}>
+              Incidents
+            </Typography>
+            {incidents.data?.length === 0 && (
+              <Alert severity="info">Aucun incident déclaré.</Alert>
+            )}
+            {incidents.data?.map((item) => (
+              <Card variant="outlined" key={item.id}>
+                <CardContent>
+                  <Stack spacing={1}>
+                    <Stack direction="row" justifyContent="space-between">
+                      <Typography fontWeight={700}>{item.title}</Typography>
                       <Chip
                         size="small"
+                        label={item.severity}
                         color={
-                          item.readiness.level === "OK"
-                            ? "success"
-                            : item.readiness.level === "ALERT"
-                              ? "error"
-                              : "warning"
+                          item.severity === "CRITICAL"
+                            ? "error"
+                            : item.severity === "HIGH"
+                              ? "warning"
+                              : "default"
                         }
-                        label={levelLabels[item.readiness.level]}
                       />
-                      <Chip size="small" label={item.criticality} />
                     </Stack>
-                  </Stack>
-                  <Typography variant="body2">
-                    {item.scope.name} · {item.owner.name}
-                  </Typography>
-                  <Typography variant="body2">
-                    MTPD {item.mtpdHours}h · RTO {item.rtoHours}h · RPO{" "}
-                    {item.rpoHours}h
-                  </Typography>
-                  {item.readiness.lastExerciseAt && (
                     <Typography variant="body2">
-                      Dernier exercice {item.readiness.lastExerciseAt} · RTO
-                      atteint{" "}
-                      {item.readiness.lastAchievedRtoHours === null
-                        ? "non mesuré"
-                        : `${item.readiness.lastAchievedRtoHours}h`}{" "}
-                      (objectif {item.rtoHours}h) · RPO atteint{" "}
-                      {item.readiness.lastAchievedRpoHours === null
-                        ? "non mesuré"
-                        : `${item.readiness.lastAchievedRpoHours}h`}{" "}
-                      (objectif {item.rpoHours}h)
+                      {item.status} · {item.owner.name}
                     </Typography>
-                  )}
-                  {item.readiness.issues.length > 0 && (
-                    <Stack direction="row" gap={0.5} flexWrap="wrap">
-                      {item.readiness.issues.map((issue) => (
+                    <Typography variant="body2" color="text.secondary">
+                      {item.description}
+                    </Typography>
+                    <Typography variant="caption">
+                      {item.timeline.length} événement(s) ·{" "}
+                      {item.evidence.length} preuve(s)
+                      {item.closedAt
+                        ? ` · Clos le ${new Date(item.closedAt).toLocaleDateString(locale)}`
+                        : ""}
+                    </Typography>
+                  </Stack>
+                </CardContent>
+                {canManage && (
+                  <CardActions>
+                    <Button
+                      size="small"
+                      startIcon={<EditOutlined />}
+                      onClick={() => openIncident(item)}
+                    >
+                      Modifier
+                    </Button>
+                    <Button
+                      size="small"
+                      startIcon={<HistoryOutlined />}
+                      onClick={() => {
+                        setSelectedIncident(item);
+                        setEvent("");
+                        setKind("timeline");
+                      }}
+                    >
+                      Chronologie
+                    </Button>
+                    <Button
+                      size="small"
+                      color="error"
+                      startIcon={<DeleteOutline />}
+                      onClick={() => void deleteItem("incident", item.id)}
+                    >
+                      Supprimer
+                    </Button>
+                  </CardActions>
+                )}
+              </Card>
+            ))}
+          </Stack>
+        )}
+        {!showIncidents && (
+          <Stack spacing={1.5}>
+            <Typography variant="h6" fontWeight={750}>
+              BIA et continuité
+            </Typography>
+            {processes.data && processes.data.length > 0 && (
+              <ContinuitySummary processes={processes.data} />
+            )}
+            {processes.data?.length === 0 && (
+              <Alert severity="info">Aucun processus métier analysé.</Alert>
+            )}
+            {processes.data?.map((item) => (
+              <Card variant="outlined" key={item.id}>
+                <CardContent>
+                  <Stack spacing={1}>
+                    <Stack direction="row" justifyContent="space-between">
+                      <Typography fontWeight={700}>{item.name}</Typography>
+                      <Stack direction="row" gap={0.5}>
                         <Chip
-                          key={issue.code}
                           size="small"
-                          variant="outlined"
-                          color={issue.severity === "HIGH" ? "error" : "warning"}
-                          label={issueLabels[issue.code] ?? issue.code}
+                          color={
+                            item.readiness.level === "OK"
+                              ? "success"
+                              : item.readiness.level === "ALERT"
+                                ? "error"
+                                : "warning"
+                          }
+                          label={levelLabels[item.readiness.level]}
                         />
-                      ))}
+                        <Chip size="small" label={item.criticality} />
+                      </Stack>
                     </Stack>
-                  )}
-                  <Typography variant="caption" color="text.secondary">
-                    {item.dependencies.join(", ") || "Aucune dépendance"} ·{" "}
-                    {item.exercises.length} exercice(s) · prochain :{" "}
-                    {item.nextExerciseAt ?? "non planifié"}
-                  </Typography>
-                </Stack>
-              </CardContent>
-              {canManage && (
-                <CardActions>
-                  <Button
-                    size="small"
-                    startIcon={<EditOutlined />}
-                    onClick={() => openProcess(item)}
-                  >
-                    Modifier
-                  </Button>
-                  <Button
-                    size="small"
-                    startIcon={<ScienceOutlined />}
-                    onClick={() => {
-                      setSelectedProcess(item);
-                      setExercise({
-                        date: new Date().toISOString().slice(0, 10),
-                        scenario: "",
-                        participants: "",
-                        result: "",
-                        gaps: "",
-                        improvements: "",
-                        achievedRtoHours: "",
-                        achievedRpoHours: "",
-                      });
-                      setKind("exercise");
-                    }}
-                  >
-                    Exercice
-                  </Button>
-                  <Button
-                    size="small"
-                    color="error"
-                    startIcon={<DeleteOutline />}
-                    onClick={() => void deleteItem("process", item.id)}
-                  >
-                    Supprimer
-                  </Button>
-                </CardActions>
-              )}
-            </Card>
-          ))}
-        </Stack>
+                    <Typography variant="body2">
+                      {item.scope.name} · {item.owner.name}
+                    </Typography>
+                    <Typography variant="body2">
+                      MTPD {item.mtpdHours}h · RTO {item.rtoHours}h · RPO{" "}
+                      {item.rpoHours}h
+                    </Typography>
+                    {item.readiness.lastExerciseAt && (
+                      <Typography variant="body2">
+                        Dernier exercice {item.readiness.lastExerciseAt} · RTO
+                        atteint{" "}
+                        {item.readiness.lastAchievedRtoHours === null
+                          ? "non mesuré"
+                          : `${item.readiness.lastAchievedRtoHours}h`}{" "}
+                        (objectif {item.rtoHours}h) · RPO atteint{" "}
+                        {item.readiness.lastAchievedRpoHours === null
+                          ? "non mesuré"
+                          : `${item.readiness.lastAchievedRpoHours}h`}{" "}
+                        (objectif {item.rpoHours}h)
+                      </Typography>
+                    )}
+                    {item.readiness.issues.length > 0 && (
+                      <Stack direction="row" gap={0.5} flexWrap="wrap">
+                        {item.readiness.issues.map((issue) => (
+                          <Chip
+                            key={issue.code}
+                            size="small"
+                            variant="outlined"
+                            color={
+                              issue.severity === "HIGH" ? "error" : "warning"
+                            }
+                            label={issueLabels[issue.code] ?? issue.code}
+                          />
+                        ))}
+                      </Stack>
+                    )}
+                    <Typography variant="caption" color="text.secondary">
+                      {item.dependencies.join(", ") || "Aucune dépendance"} ·{" "}
+                      {item.exercises.length} exercice(s) · prochain :{" "}
+                      {item.nextExerciseAt ?? "non planifié"}
+                    </Typography>
+                  </Stack>
+                </CardContent>
+                {canManage && (
+                  <CardActions>
+                    <Button
+                      size="small"
+                      startIcon={<EditOutlined />}
+                      onClick={() => openProcess(item)}
+                    >
+                      Modifier
+                    </Button>
+                    <Button
+                      size="small"
+                      startIcon={<ScienceOutlined />}
+                      onClick={() => {
+                        setSelectedProcess(item);
+                        setExercise({
+                          date: new Date().toISOString().slice(0, 10),
+                          scenario: "",
+                          participants: "",
+                          result: "",
+                          gaps: "",
+                          improvements: "",
+                          achievedRtoHours: "",
+                          achievedRpoHours: "",
+                        });
+                        setKind("exercise");
+                      }}
+                    >
+                      Exercice
+                    </Button>
+                    <Button
+                      size="small"
+                      color="error"
+                      startIcon={<DeleteOutline />}
+                      onClick={() => void deleteItem("process", item.id)}
+                    >
+                      Supprimer
+                    </Button>
+                  </CardActions>
+                )}
+              </Card>
+            ))}
+          </Stack>
+        )}
       </Stack>
       <Dialog
         open={kind !== null}
@@ -793,10 +821,15 @@ export function ResiliencePage() {
                   label="Catégorie d’incident"
                   value={incidentForm.category}
                   onChange={(e) =>
-                    setIncidentForm({ ...incidentForm, category: e.target.value })
+                    setIncidentForm({
+                      ...incidentForm,
+                      category: e.target.value,
+                    })
                   }
                 >
-                  <MenuItem value="SECURITY">Sécurité de l’information</MenuItem>
+                  <MenuItem value="SECURITY">
+                    Sécurité de l’information
+                  </MenuItem>
                   <MenuItem value="AI">Système d’IA</MenuItem>
                   <MenuItem value="PRIVACY">Données personnelles</MenuItem>
                   <MenuItem value="OTHER">Autre</MenuItem>
