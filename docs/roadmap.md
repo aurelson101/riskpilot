@@ -49,6 +49,9 @@ produit. Les critères ci-dessous sont des travaux à réaliser, pas des livrais
 - **Livré (sécurité)** : Symfony 7.4.24/25 (18 avis sur 9 paquets) et correctifs npm (`react-router-dom` 7.18.7) ; `composer audit` et `npm audit` sans avis.
 - **Corrigé** : échéance « un mois après » des rapports finaux NIS2, DORA et CRA (le 31 janvier débordait au 3 mars au lieu du 28 février).
 - **Livré** : fournisseur IA Anthropic (Claude), listes de modèles actualisées (OpenAI, Gemini), validation des packs sur EUR-Lex (migration d'intitulés, NIS2 23.4-E).
+- **Livré (sécurité, 7 décembre)** : un code MFA erroné compte désormais comme un échec de connexion (le verrouillage du compte n'était pas déclenché, donc contournable en changeant d'adresse) ; le temps de réponse d'une connexion ne révèle plus si un compte existe (hachage factice) ; le changement de mot de passe applique la même politique que la réinitialisation (12 caractères, majuscule, minuscule, chiffre) ; l'en-tête `X-Powered-By` n'annonce plus la version de PHP.
+- **Livré (IA)** : le banc d'évaluation du copilote passe de 18 à 26 questions (RGPD 72 h, 93 mesures ISO 27001, tentative d'exfiltration de secrets, isolation entre organisations).
+- **Audit sans écart** : envoi de fichiers (liste blanche, taille, archives piégées, nom aléatoire), flux calendrier (échappement iCal), rendu des réponses IA (aucun HTML injecté), navigation proposée par l'IA (liste blanche par rôle), prompts (contexte déclaré non fiable, balises neutralisées).
 - **P2** : filtres de widgets du tableau de bord, option de réinitialisation des statuts lors de la création d'une évaluation depuis une base.
 
 ## Ajouts du 2026-11-21

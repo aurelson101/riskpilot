@@ -62,6 +62,10 @@ final readonly class AuthController
         if ($user instanceof User && $user->isTemporarilyLocked()) {
             return new JsonResponse(['code' => 'ACCOUNT_TEMPORARILY_LOCKED', 'message' => 'Compte temporairement verrouillé après plusieurs échecs.'], JsonResponse::HTTP_TOO_MANY_REQUESTS);
         }
+        if (!$user instanceof User || User::STATUS_ACTIVE !== $user->getStatus()) {
+            // Même coût de hachage que pour un compte réel : le temps de réponse ne révèle pas l'existence du compte.
+            $this->passwordHasher->hashPassword($this->placeholderUser(), $password);
+        }
         if (!$user instanceof User || User::STATUS_ACTIVE !== $user->getStatus() || !$this->passwordHasher->isPasswordValid($user, $password)) {
             if ($user instanceof User && User::STATUS_ACTIVE === $user->getStatus()) {
                 $user->registerFailedLogin();
@@ -77,6 +81,10 @@ final readonly class AuthController
                 return new JsonResponse(['mfaRequired' => true, 'message' => 'Un code MFA est requis.'], JsonResponse::HTTP_ACCEPTED);
             }
             if (!$this->validateSecondFactor($user, $code)) {
+                // Un second facteur erroné compte comme un échec : sans cela, le verrouillage du compte serait contournable.
+                $user->registerFailedLogin();
+                $this->entityManager->flush();
+
                 return new JsonResponse(['code' => 'INVALID_MFA_CODE', 'message' => 'Code MFA ou code de secours invalide.'], JsonResponse::HTTP_UNAUTHORIZED);
             }
         }
@@ -216,6 +224,11 @@ final readonly class AuthController
         $response->headers->clearCookie('riskpilot_refresh', '/api', null, str_starts_with($this->appUrl, 'https://'), true, Cookie::SAMESITE_STRICT);
 
         return $response;
+    }
+
+    private function placeholderUser(): User
+    {
+        return new User('placeholder@invalid.example', 'Placeholder', 'User', new \App\Entity\Organization('placeholder'));
     }
 
     public function validateSecondFactor(User $user, string $code): bool

@@ -66,6 +66,55 @@ final class AuthSessionControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(401);
     }
 
+    public function testWrongMfaCodesLockTheAccountEvenWhenSentFromManyAddresses(): void
+    {
+        $this->user->enableMfa(self::getContainer()->get(\App\Security\SecretCipher::class)->encrypt('JBSWY3DPEHPK3PXP'), [password_hash('RECOVERY-OK', PASSWORD_DEFAULT)]);
+        $this->entityManager->flush();
+        for ($attempt = 1; $attempt <= 5; ++$attempt) {
+            $this->client->setServerParameter('REMOTE_ADDR', '203.0.113.'.(10 + $attempt));
+            $this->json('POST', '/api/auth/login', ['email' => 'session@example.test', 'password' => 'StrongPassword123!', 'mfaCode' => '000000']);
+            self::assertResponseStatusCodeSame(401, 'attempt '.$attempt);
+            self::assertSame('INVALID_MFA_CODE', $this->payload()['code']);
+        }
+        // Ni le bon mot de passe ni un code de secours valide n'ouvrent un compte verrouillé, quelle que soit l'adresse.
+        $this->client->setServerParameter('REMOTE_ADDR', '203.0.113.99');
+        $this->json('POST', '/api/auth/login', ['email' => 'session@example.test', 'password' => 'StrongPassword123!', 'mfaCode' => 'RECOVERY-OK']);
+        self::assertResponseStatusCodeSame(429);
+        self::assertSame('ACCOUNT_TEMPORARILY_LOCKED', $this->payload()['code']);
+    }
+
+    public function testUnknownAndKnownAccountsFailWithTheSameResponse(): void
+    {
+        $this->client->setServerParameter('REMOTE_ADDR', '203.0.113.150');
+        $this->json('POST', '/api/auth/login', ['email' => 'nobody@example.test', 'password' => 'StrongPassword123!']);
+        self::assertResponseStatusCodeSame(401);
+        $unknown = $this->payload();
+        $this->json('POST', '/api/auth/login', ['email' => 'session@example.test', 'password' => 'WrongPassword123!']);
+        self::assertResponseStatusCodeSame(401);
+        self::assertSame($unknown, $this->payload());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function weakPasswords(): iterable
+    {
+        yield 'too short' => ['Abcdef1234'];
+        yield 'no digit' => ['Abcdefghijklmnop'];
+        yield 'no uppercase' => ['abcdefghijk12345'];
+        yield 'no lowercase' => ['ABCDEFGHIJK12345'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('weakPasswords')]
+    public function testPasswordChangeAppliesTheSamePolicyAsPasswordReset(string $weak): void
+    {
+        $this->client->setServerParameter('REMOTE_ADDR', '203.0.113.151');
+        $this->json('POST', '/api/auth/login', ['email' => 'session@example.test', 'password' => 'StrongPassword123!']);
+        $this->client->setServerParameter('HTTP_AUTHORIZATION', 'Bearer '.$this->payload()['token']);
+        $this->json('PUT', '/api/me/password', ['currentPassword' => 'StrongPassword123!', 'newPassword' => $weak]);
+        self::assertResponseStatusCodeSame(422);
+        $this->json('PUT', '/api/me/password', ['currentPassword' => 'StrongPassword123!', 'newPassword' => 'AnotherStrong456!']);
+        self::assertResponseIsSuccessful();
+    }
+
     public function testForgotPasswordSendsAnEnglishEmailForAnEnglishProfile(): void
     {
         $this->assertResetEmailLanguage('en', 'Reset your RiskPilot password', 'single-use');
