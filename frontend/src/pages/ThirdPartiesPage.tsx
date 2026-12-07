@@ -29,6 +29,7 @@ import { api } from "../api/client";
 import type { User } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
+import { ExportMenu } from "../components/ExportMenu";
 import { SupplierAssessmentDialog } from "../components/SupplierAssessmentDialog";
 import { SupplierCampaignDialog } from "../components/SupplierCampaignDialog";
 
@@ -504,11 +505,16 @@ export function ThirdPartiesPage() {
               : "Dépendances, contrats, évaluations cyber et plans de sortie"}
           </Typography>
         </Stack>
+        <Stack direction="row" gap={1} alignItems="flex-start">
+          <ExportMenu
+            registers={[{ id: "third-parties", label: "Tiers et fournisseurs" }]}
+          />
         {canManage && (
           <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
             {english ? "Add a third party" : "Ajouter un tiers"}
           </Button>
         )}
+        </Stack>
       </Stack>
 
       <Stack

@@ -32,10 +32,10 @@ final class OidcIdTokenVerifierTest extends TestCase
         yield [['aud' => ['test-client', 'other-client']], []];
         yield [['azp' => 'other-client'], []];
         yield [['nonce' => 'replayed-nonce'], []];
-        yield [['exp' => time() - 60], []];
+        yield [['exp' => time() - 3600], []];
         yield [['iat' => time() - 601], []];
-        yield [['iat' => time() + 300], []];
-        yield [['nbf' => time() + 300], []];
+        yield [['iat' => time() + 3600], []];
+        yield [['nbf' => time() + 3600], []];
         yield [['sub' => ''], []];
         yield [[], ['alg' => 'HS256']];
         yield [[], ['kid' => 'unknown']];

@@ -90,7 +90,7 @@ SCIM 2.0 (`/api/scim/v2`, clé de service avec la portée `scim:write`, en `Auth
 
 ## Exports
 
-`GET /api/exports/{risks|actions}.{csv|xlsx|pdf}`, `/api/exports/compliance/{id}.{csv|xlsx|pdf}`, `/api/exports/workbook.xlsx` (classeur multi-feuilles : risques, actions et, avec `?assessment=ID`, conformité) et `/api/audit-logs/export.{csv|xlsx|pdf}` (preuve d'audit avec verdict d'intégrité de la chaîne). Tous les CSV passent par un exporteur unique (UTF-8 avec BOM, `;`, CRLF, nombres et dates conservés, injection de formules neutralisée). Les classeurs Excel contiennent de vraies cellules date et une feuille « Informations » ; les PDF d'export ouvrent sur un tableau de synthèse. Chaque téléchargement (réponse en pièce jointe) est inscrit dans l'audit scellé (action `EXPORT` : chemin, fichier, taille) et limité à 20 par minute et par utilisateur (HTTP 429, `Retry-After`) ; les exports ne comptent pas comme activité dans le rapport annuel.
+`GET /api/exports/{risks|actions}.{csv|xlsx|pdf}`, `/api/exports/compliance/{id}.{csv|xlsx|pdf}`, `/api/exports/registers/{assets|controls|continuity|continuity-exercises|incidents|third-parties|ai-systems}.{csv|xlsx|pdf}` (registres complets, cellules lisibles : jamais de JSON brut) et `/api/exports/workbook.xlsx` (classeur multi-feuilles : risques, actions, tous les registres et, avec `?assessment=ID`, conformité) et `/api/audit-logs/export.{csv|xlsx|pdf}` (preuve d'audit avec verdict d'intégrité de la chaîne). Tous les CSV passent par un exporteur unique (UTF-8 avec BOM, `;`, CRLF, nombres et dates conservés, injection de formules neutralisée). Les classeurs Excel contiennent de vraies cellules date et une feuille « Informations » ; les PDF d'export ouvrent sur un tableau de synthèse. Chaque téléchargement (réponse en pièce jointe) est inscrit dans l'audit scellé (action `EXPORT` : chemin, fichier, taille) et limité à 20 par minute et par utilisateur (HTTP 429, `Retry-After`) ; les exports ne comptent pas comme activité dans le rapport annuel.
 
 ## Bibliothèque de scénarios de risque
 
@@ -185,7 +185,7 @@ La classification agrège les changements par mois, domaine, action et contribut
 
 Le radar de maturité est indépendant du volume d'activité. Un domaine est explicitement évalué ou non évalué ; toute note évaluée, y compris 0, exige une justification. Les scores inférieurs ou égaux à 2 sont signalés comme faiblesses prioritaires et les domaines non évalués sont exclus de la moyenne. La mise à jour exige `ROLE_RISK_MANAGER`, tandis que la lecture suit les droits du rapport annuel. L'instantané annuel incorpore l'évaluation en vigueur afin de conserver la situation observée au moment de la génération. Les instantanés `ANNUAL_REPORT` ne sont ni créables ni modifiables par les endpoints opérationnels génériques.
 
-Le scheduler exécute `app:operations:remind`. Une tâche active attribuée et arrivée dans sa fenêtre de rappel produit au plus une relance par jour via la file transactionnelle de notifications.
+Le scheduler exécute `app:continuity:remind-exercises` (PCA/PRA : exercice en retard ou de plus d'un an, RTO/RPO non tenu ; une relance par semaine et par processus) et `app:operations:remind`. Une tâche active attribuée et arrivée dans sa fenêtre de rappel produit au plus une relance par jour via la file transactionnelle de notifications.
 
 ## Décision et différenciation P2
 

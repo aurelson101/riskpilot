@@ -2786,6 +2786,11 @@ const pairs: Array<[fr: string, en: string]> = [
     "RiskPilot génère la clé de chiffrement (la clé privée reste chiffrée sur le serveur). Importez ensuite les métadonnées chez le fournisseur pour qu’il chiffre les assertions avec le certificat publié.",
     "RiskPilot generates the encryption key (the private key stays encrypted on the server). Then import the metadata into the provider so it encrypts assertions with the published certificate.",
   ],
+  ["Export en cours…", "Exporting…"],
+  ["Impossible de générer l’export.", "Unable to generate the export."],
+  ["PCA / PRA (RTO – RPO)", "BCP / DRP (RTO – RPO)"],
+  ["Exercices PCA / PRA", "BCP / DRP exercises"],
+  ["Systèmes d’IA", "AI systems"],
 ];
 
 export const frToEn = new Map(pairs);

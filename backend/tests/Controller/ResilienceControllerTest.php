@@ -138,6 +138,71 @@ final class ResilienceControllerTest extends WebTestCase
         self::assertArrayNotHasKey('trace', $payload);
     }
 
+    public function testEveryRegisterExportsToCsvExcelAndPdfWithReadableCells(): void
+    {
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes', $this->processInput(['name' => 'Facturation']));
+        $id = $this->payload()['id'];
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes/'.$id.'/exercises', ['date' => '2026-11-01', 'scenario' => 'Perte du site A', 'participants' => ['DSI'], 'result' => 'Réussi', 'gaps' => ['Annuaire'], 'improvements' => ['Mise à jour'], 'achievedRtoHours' => 9, 'achievedRpoHours' => 0]);
+        self::assertResponseIsSuccessful();
+
+        foreach (['assets', 'controls', 'continuity', 'continuity-exercises', 'incidents', 'third-parties', 'ai-systems'] as $register) {
+            foreach (['csv', 'xlsx', 'pdf'] as $format) {
+                $this->client->request('GET', sprintf('/api/exports/registers/%s.%s', $register, $format));
+                self::assertResponseIsSuccessful(sprintf('%s.%s', $register, $format));
+            }
+        }
+        $this->client->request('GET', '/api/exports/registers/continuity.csv');
+        $csv = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('RTO atteint (h)', $csv);
+        self::assertStringContainsString('Facturation', $csv);
+        self::assertStringContainsString('RTO non tenu', $csv, 'Le RTO de 9 h dépasse la cible de 4 h : l’écart est écrit en clair.');
+        self::assertStringNotContainsString('{"', $csv);
+        $this->client->request('GET', '/api/exports/registers/continuity-exercises.csv');
+        self::assertStringContainsString('Perte du site A', (string) $this->client->getResponse()->getContent());
+        $this->client->request('GET', '/api/exports/registers/unknown.csv');
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testReminderCommandAlertsOwnersOnceAWeekAndStaysSilentForHealthyPlans(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes', $this->processInput(['name' => 'Sain', 'nextExerciseAt' => '2999-01-01']));
+        $healthy = $this->payload()['id'];
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes/'.$healthy.'/exercises', ['date' => (new \DateTimeImmutable('-10 days'))->format('Y-m-d'), 'scenario' => 'Bascule', 'participants' => ['DSI'], 'result' => 'OK', 'gaps' => [], 'improvements' => [], 'achievedRtoHours' => 2, 'achievedRpoHours' => 0]);
+        self::assertResponseIsSuccessful();
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes', $this->processInput(['name' => 'Paie en retard', 'nextExerciseAt' => '2020-01-01']));
+        self::assertResponseStatusCodeSame(201);
+
+        $application = new \Symfony\Bundle\FrameworkBundle\Console\Application(self::$kernel);
+        $tester = new \Symfony\Component\Console\Tester\CommandTester($application->find('app:continuity:remind-exercises'));
+        $tester->execute([]);
+        self::assertStringContainsString('1 alerte(s)', $tester->getDisplay());
+        $entityManager->clear();
+        $notifications = $entityManager->getRepository(\App\Entity\Notification::class)->findAll();
+        self::assertCount(1, $notifications);
+        self::assertStringContainsString('Paie en retard', $notifications[0]->getMessage());
+        self::assertStringContainsString('exercice planifié en retard', $notifications[0]->getMessage());
+
+        $tester->execute([]);
+        self::assertCount(1, $entityManager->getRepository(\App\Entity\Notification::class)->findAll(), 'Une seule relance par semaine et par processus.');
+    }
+
+    public function testCopilotContextCoversContinuityWithoutLeakingFreeText(): void
+    {
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes', $this->processInput(['name' => 'Paie', 'businessImpact' => 'Texte libre confidentiel']));
+        self::assertResponseStatusCodeSame(201);
+        $context = self::getContainer()->get(\App\Application\RegulatoryAiContext::class);
+
+        $minimal = $context->summary($this->manager, 'MINIMAL');
+        self::assertSame(['processes' => 1, 'ready' => 0, 'toWatch' => 0, 'alert' => 1, 'rtoNotMet' => 0, 'withoutExercise' => 1], $minimal['continuity']);
+        self::assertArrayNotHasKey('continuityAlerts', $minimal, 'Sans contexte autorisé, seuls des compteurs sont transmis.');
+
+        $contextual = $context->summary($this->manager, 'CONTEXTUAL');
+        self::assertSame('Paie', $contextual['continuityAlerts'][0]['process']);
+        self::assertContains('NO_EXERCISE', $contextual['continuityAlerts'][0]['issues']);
+        self::assertStringNotContainsString('confidentiel', json_encode($contextual, JSON_THROW_ON_ERROR));
+    }
+
     /** @return array<mixed> */
     private function payload(): array
     {

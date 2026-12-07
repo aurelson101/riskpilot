@@ -30,6 +30,7 @@ import { api } from "../api/client";
 import { hasAnyRole } from "../auth/roles";
 import { useAuth } from "../auth/useAuth";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
+import { ExportMenu } from "../components/ExportMenu";
 import { useConfirmation } from "../components/confirmation-context";
 import type { Scope, User } from "../api/types";
 import {
@@ -392,24 +393,33 @@ export function ResiliencePage() {
             Chronologie de crise, BIA, PCA/PRA et exercices
           </Typography>
         </div>
-        {canManage && (
-          <Stack direction="row" gap={1}>
-            <Button
-              startIcon={<Add />}
-              variant="contained"
-              onClick={() => openIncident()}
-            >
-              Incident
-            </Button>
-            <Button
-              startIcon={<Add />}
-              variant="outlined"
-              onClick={() => openProcess()}
-            >
-              Processus BIA
-            </Button>
-          </Stack>
-        )}
+        <Stack direction="row" gap={1} flexWrap="wrap">
+          <ExportMenu
+            registers={[
+              { id: "continuity", label: "PCA / PRA (RTO – RPO)" },
+              { id: "continuity-exercises", label: "Exercices PCA / PRA" },
+              { id: "incidents", label: "Incidents" },
+            ]}
+          />
+          {canManage && (
+            <>
+              <Button
+                startIcon={<Add />}
+                variant="contained"
+                onClick={() => openIncident()}
+              >
+                Incident
+              </Button>
+              <Button
+                startIcon={<Add />}
+                variant="outlined"
+                onClick={() => openProcess()}
+              >
+                Processus BIA
+              </Button>
+            </>
+          )}
+        </Stack>
       </Stack>
       {message && (
         <Alert severity="success" onClose={() => setMessage(null)}>

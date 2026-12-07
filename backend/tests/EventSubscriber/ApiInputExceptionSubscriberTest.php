@@ -22,12 +22,7 @@ final class ApiInputExceptionSubscriberTest extends TestCase
 
     public function testAMalformedDateOnTheApiBecomesA422(): void
     {
-        try {
-            new \DateTimeImmutable('pas-une-date');
-            self::fail('PHP should reject this date.');
-        } catch (\DateMalformedStringException $error) {
-            $event = $this->handle('/api/risks', $error);
-        }
+        $event = $this->handle('/api/risks', new \DateMalformedStringException('Failed to parse time string (pas-une-date)'));
 
         self::assertNotNull($event->getResponse());
         self::assertSame(422, $event->getResponse()->getStatusCode());

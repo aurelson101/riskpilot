@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Application\CsvExporter;
 use App\Application\CurrentUser;
 use App\Application\PdfReportRenderer;
+use App\Application\RegisterExportRows;
 use App\Application\XlsxExporter;
 use App\Repository\ActionPlanRepository;
 use App\Repository\ComplianceAssessmentRepository;
@@ -39,6 +40,7 @@ final readonly class ExportController
         private XlsxExporter $xlsxExporter,
         private PdfReportRenderer $pdfExporter,
         private CsvExporter $csvExporter,
+        private RegisterExportRows $registers,
     ) {
     }
 
@@ -54,6 +56,13 @@ final readonly class ExportController
         return $this->export($format, 'Plans d’action', 'plans-actions', $this->actionRows());
     }
 
+    /** Registres complets (actifs, mesures, PCA/PRA, exercices, incidents, tiers, systèmes d'IA) en CSV, Excel ou PDF. */
+    #[Route('/registers/{register<assets|controls|continuity|continuity-exercises|incidents|third-parties|ai-systems>}.{format<csv|xlsx|pdf>}', methods: ['GET'])]
+    public function register(string $register, string $format): Response
+    {
+        return $this->export($format, RegisterExportRows::TITLES[$register], $register, $this->registers->rows($register, $this->currentUser->get()));
+    }
+
     /**
      * Classeur Excel unique : risques, plans d'action et, si une évaluation est indiquée (?assessment=ID), ses résultats de conformité.
      */
@@ -62,6 +71,9 @@ final readonly class ExportController
     {
         $actor = $this->currentUser->get();
         $sheets = ['Registre des risques' => $this->riskRows(), 'Plans d’action' => $this->actionRows()];
+        foreach (RegisterExportRows::REGISTERS as $register) {
+            $sheets[RegisterExportRows::TITLES[$register]] = $this->registers->rows($register, $actor);
+        }
         $assessmentId = $request->query->get('assessment');
         if (null !== $assessmentId) {
             $assessment = ctype_digit((string) $assessmentId) ? $this->assessments->findOneVisibleTo((int) $assessmentId, $actor) : null;
@@ -126,7 +138,7 @@ final readonly class ExportController
                 $action->getExpectedRiskReduction(), $action->getTicketNumber(), $action->getTicketUrl(), $action->getOrigin(),
                 $action->getActionType(), implode(', ', $action->getFrameworkIds()), implode(', ', $action->getRequirementIds()),
                 sprintf('%d audit · %d conformité', $action->getAuditFindings()->count(), $action->getComplianceResults()->count()),
-                json_encode($action->getCustomFields(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                $this->customFields($action->getCustomFields()),
                 implode(', ', $action->getEvidence()),
             ];
         }
@@ -210,6 +222,17 @@ final readonly class ExportController
         $organization = preg_replace('/[^a-z0-9]+/i', '-', mb_strtolower($this->currentUser->get()->getOrganization()->getName()));
 
         return trim((string) $organization, '-').'-'.$prefix.'-'.(new \DateTimeImmutable())->format('Y-m-d').'.'.$extension;
+    }
+
+    /** @param array<string, mixed> $fields Champs personnalisés en clair (« clé : valeur »), jamais en JSON brut. */
+    private function customFields(array $fields): string
+    {
+        $parts = [];
+        foreach ($fields as $key => $value) {
+            $parts[] = $key.' : '.(is_array($value) ? implode(', ', array_map(static fn (mixed $item): string => is_scalar($item) ? (string) $item : '', $value)) : (is_bool($value) ? ($value ? 'Oui' : 'Non') : (string) $value));
+        }
+
+        return implode(' ; ', $parts);
     }
 
     private function statusLabel(string $status): string

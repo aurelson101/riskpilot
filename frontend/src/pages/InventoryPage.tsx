@@ -34,6 +34,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import type { Asset, Scope, User } from "../api/types";
 import { useAuth } from "../auth/useAuth";
+import { ExportMenu } from "../components/ExportMenu";
 import { useConfirmation } from "../components/confirmation-context";
 
 type InventoryKind =
@@ -337,6 +338,8 @@ export function InventoryPage({
       </Alert>
     );
   const supportsOwnership = responsibilityKinds.includes(kind);
+  const exportRegister =
+    kind === "assets" ? "assets" : kind === "security-controls" ? "controls" : null;
   const visibleItems = mineOnly
     ? (query.data ?? []).filter((item) => relationId(item.owner) === user?.id)
     : (query.data ?? []);
@@ -357,6 +360,11 @@ export function InventoryPage({
           </Typography>
         </Stack>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+          {exportRegister && (
+            <ExportMenu
+              registers={[{ id: exportRegister, label: config.title }]}
+            />
+          )}
           {supportsOwnership && user && (
             <Button
               variant={mineOnly ? "contained" : "outlined"}

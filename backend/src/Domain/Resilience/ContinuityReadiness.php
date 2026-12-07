@@ -16,6 +16,12 @@ final class ContinuityReadiness
     /** Au-delà de ce délai sans exercice, le plan est considéré comme non éprouvé (un an, usage courant). */
     public const EXERCISE_VALIDITY_DAYS = 365;
 
+    /** Libellés des écarts, par langue : partagés par les exports et les relances. */
+    public const ISSUE_LABELS = [
+        'fr' => ['NO_BCP' => 'PCA absent', 'NO_DRP' => 'PRA absent', 'NO_EXERCISE' => 'aucun exercice réalisé', 'EXERCISE_STALE' => 'dernier exercice de plus d’un an', 'EXERCISE_OVERDUE' => 'exercice planifié en retard', 'RTO_NOT_MET' => 'RTO non tenu', 'RTO_NOT_MEASURED' => 'RTO non mesuré', 'RPO_NOT_MET' => 'RPO non tenu', 'RPO_NOT_MEASURED' => 'RPO non mesuré'],
+        'en' => ['NO_BCP' => 'no BCP', 'NO_DRP' => 'no DRP', 'NO_EXERCISE' => 'no exercise performed', 'EXERCISE_STALE' => 'last exercise older than one year', 'EXERCISE_OVERDUE' => 'scheduled exercise overdue', 'RTO_NOT_MET' => 'RTO not met', 'RTO_NOT_MEASURED' => 'RTO not measured', 'RPO_NOT_MET' => 'RPO not met', 'RPO_NOT_MEASURED' => 'RPO not measured'],
+    ];
+
     private const SEVERE_CRITICALITIES = ['HIGH', 'CRITICAL'];
 
     /**

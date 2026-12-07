@@ -26,6 +26,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { api } from "../api/client";
+import { ExportMenu } from "../components/ExportMenu";
 import { useAuth } from "../auth/useAuth";
 import type { User } from "../api/types";
 
@@ -305,15 +306,26 @@ export function AiGovernancePage() {
 
   return (
     <Stack spacing={3}>
-      <div>
-        <Typography variant="h4" fontWeight={800}>
-          Gouvernance de l’IA
-        </Typography>
-        <Typography color="text.secondary">
-          Registre des systèmes d’IA, évaluations d’impact et informations
-          documentées du système de management (ISO/IEC 42001 et 27001)
-        </Typography>
-      </div>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        justifyContent="space-between"
+        gap={2}
+      >
+        <div>
+          <Typography variant="h4" fontWeight={800}>
+            Gouvernance de l’IA
+          </Typography>
+          <Typography color="text.secondary">
+            Registre des systèmes d’IA, évaluations d’impact et informations
+            documentées du système de management (ISO/IEC 42001 et 27001)
+          </Typography>
+        </div>
+        <div>
+          <ExportMenu
+            registers={[{ id: "ai-systems", label: "Systèmes d’IA" }]}
+          />
+        </div>
+      </Stack>
       <Tabs
         value={tab}
         onChange={(_event, value: number) => setTab(value)}

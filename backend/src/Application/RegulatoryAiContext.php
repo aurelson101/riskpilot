@@ -7,15 +7,17 @@ namespace App\Application;
 use App\Domain\Regulatory\CraProductReadiness;
 use App\Domain\Regulatory\DoraRegisterCompleteness;
 use App\Domain\Regulatory\RegulatoryDeadlines;
+use App\Domain\Resilience\ContinuityReadiness;
 use App\Entity\IctArrangement;
 use App\Entity\User;
 use App\Repository\AiSystemRepository;
+use App\Repository\ContinuityProcessRepository;
 use App\Repository\DigitalProductRepository;
 use App\Repository\IctArrangementRepository;
 use App\Repository\RegulatoryIncidentRepository;
 
 /**
- * Synthèse des volets réglementaires (DORA, CRA, AI Act) transmise au copilote. Elle suit la politique de données de
+ * Synthèse des volets réglementaires (DORA, CRA, AI Act) et de la continuité (PCA/PRA, RTO/RPO) transmise au copilote. Elle suit la politique de données de
  * l'organisation : des compteurs seulement en mode MINIMAL, quelques échéances nommées en mode CONTEXTUAL. Aucune
  * description libre d'incident ni de produit n'est transmise.
  */
@@ -29,6 +31,8 @@ final readonly class RegulatoryAiContext
         private RegulatoryDeadlines $deadlines,
         private CraProductReadiness $craReadiness,
         private DoraRegisterCompleteness $doraCompleteness,
+        private ContinuityProcessRepository $processes,
+        private ContinuityReadiness $continuityReadiness,
     ) {
     }
 
@@ -71,6 +75,24 @@ final readonly class RegulatoryAiContext
                 'withRegisterGaps' => count(array_filter($arrangements, fn (IctArrangement $item): bool => [] !== $this->doraCompleteness->gaps($item, $now))),
             ],
         ];
+        $levels = ['OK' => 0, 'WARNING' => 0, 'ALERT' => 0];
+        $rtoNotMet = 0;
+        $withoutExercise = 0;
+        $attention = [];
+        foreach ($this->processes->findVisibleTo($actor) as $process) {
+            $readiness = $this->continuityReadiness->evaluate($process->getCriticality(), $process->getRtoHours(), $process->getRpoHours(), null !== $process->getBcpProcedure(), null !== $process->getDrpProcedure(), $process->getNextExerciseAt(), $process->getExercises(), $now);
+            ++$levels[$readiness['level']];
+            $codes = array_column($readiness['issues'], 'code');
+            $rtoNotMet += in_array('RTO_NOT_MET', $codes, true) ? 1 : 0;
+            $withoutExercise += in_array('NO_EXERCISE', $codes, true) ? 1 : 0;
+            if ('ALERT' === $readiness['level']) {
+                $attention[] = ['process' => mb_substr($process->getName(), 0, 120), 'criticality' => $process->getCriticality(), 'rtoHours' => $process->getRtoHours(), 'issues' => $codes];
+            }
+        }
+        $context['continuity'] = ['processes' => array_sum($levels), 'ready' => $levels['OK'], 'toWatch' => $levels['WARNING'], 'alert' => $levels['ALERT'], 'rtoNotMet' => $rtoNotMet, 'withoutExercise' => $withoutExercise];
+        if ('CONTEXTUAL' === $dataPolicy) {
+            $context['continuityAlerts'] = array_slice($attention, 0, 5);
+        }
         if ('CONTEXTUAL' === $dataPolicy) {
             usort($urgent, static fn (array $left, array $right): int => $left['dueAt'] <=> $right['dueAt']);
             $context['urgentRegulatoryDeadlines'] = array_slice($urgent, 0, 5);
