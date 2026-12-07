@@ -73,6 +73,9 @@ describe("RiskSimulationPage", () => {
     );
 
     expect(await screen.findByText("Rançongiciel")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Exporter" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("20 · Critique")).toBeInTheDocument();
     expect(screen.getAllByText("6 · Modéré").length).toBeGreaterThan(0);
     expect(screen.getByText(/500 par point gagné/)).toBeInTheDocument();

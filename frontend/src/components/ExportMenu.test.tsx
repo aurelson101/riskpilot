@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ExportMenu } from "./ExportMenu";
 
@@ -28,6 +34,42 @@ describe("ExportMenu", () => {
       expect(downloadApiFile).toHaveBeenCalledWith(
         "/exports/registers/assets.xlsx",
         "assets.xlsx",
+      ),
+    );
+  });
+
+  it("downloads from a custom path and forwards the query", async () => {
+    render(
+      <ExportMenu
+        registers={[
+          {
+            id: "risk-simulation",
+            label: "Simulation",
+            query: "excluded=4,5",
+          },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Exporter" }));
+    fireEvent.click(screen.getByText("Simulation · CSV"));
+    await waitFor(() =>
+      expect(downloadApiFile).toHaveBeenCalledWith(
+        "/exports/registers/risk-simulation.csv?excluded=4,5",
+        "risk-simulation.csv",
+      ),
+    );
+    cleanup();
+    render(
+      <ExportMenu
+        registers={[{ id: "risks", label: "Risques", path: "/exports/risks" }]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Exporter" }));
+    fireEvent.click(screen.getByText("Risques · Excel"));
+    await waitFor(() =>
+      expect(downloadApiFile).toHaveBeenCalledWith(
+        "/exports/risks.xlsx",
+        "risks.xlsx",
       ),
     );
   });

@@ -23,6 +23,7 @@ import { api } from "../../api/client";
 import type { User } from "../../api/types";
 import { useAuth } from "../../auth/useAuth";
 import { enumLabel } from "../../i18n/enumLabel";
+import { ExportMenu } from "../ExportMenu";
 
 type Program = {
   id: number;
@@ -95,13 +96,20 @@ export function AuditManagementPanel() {
             Programme annuel, indépendance, constats et validation d’efficacité.
           </Typography>
         </Stack>
-        <Button
-          variant="contained"
-          startIcon={<Add />}
-          onClick={() => setDialog(true)}
-        >
-          Nouveau programme
-        </Button>
+        <Stack direction="row" gap={1} flexWrap="wrap" alignItems="flex-start">
+          <ExportMenu
+            registers={[
+              { id: "audit-findings", label: "Constats d’audit (NC)" },
+            ]}
+          />
+          <Button
+            variant="contained"
+            startIcon={<Add />}
+            onClick={() => setDialog(true)}
+          >
+            Nouveau programme
+          </Button>
+        </Stack>
       </Stack>
       <Stack
         sx={{

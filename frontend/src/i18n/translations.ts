@@ -2881,6 +2881,48 @@ const pairs: Array<[fr: string, en: string]> = [
   ["Niveau", "Level"],
   ["Avant", "Before"],
   ["Après", "After"],
+  ["Actions groupées", "Bulk actions"],
+  ["Changer de catégorie", "Change category"],
+  ["Changer de classification", "Change classification"],
+  ["Changer de propriétaire", "Change owner"],
+  ["Tout désélectionner", "Clear selection"],
+  ["Appliquer", "Apply"],
+  ["Envoyer en revue", "Send to review"],
+  ["Exporter la sélection", "Export selection"],
+  ["document(s) sélectionné(s)", "document(s) selected"],
+  ["Sélectionner les", "Select all"],
+  ["résultats", "results"],
+  ["Changer le propriétaire de", "Change the owner of"],
+  ["Changer la catégorie de", "Change the category of"],
+  ["Nouveau propriétaire", "New owner"],
+  [
+    "Choisissez une catégorie ou saisissez-en une nouvelle",
+    "Choose a category or type a new one",
+  ],
+  ["document(s) mis à jour", "document(s) updated"],
+  ["déjà dans cet état", "already in that state"],
+  ["ignoré(s) faute de droits", "skipped for lack of permissions"],
+  ["ignoré(s) car pas en brouillon", "skipped because they are not drafts"],
+  ["Rétablir toutes les actions (", "Restore all actions ("],
+  ["retirée(s))", "removed)"],
+  ["Constats d’audit (NC)", "Audit findings (nonconformities)"],
+  [
+    "Politiques, procédures, registres et preuves : recherchez, filtrez et classez vos documents. Glissez des fichiers Word ici pour les ajouter.",
+    "Policies, procedures, registers and evidence: search, filter and organize your documents. Drop Word files here to add them.",
+  ],
+  [
+    "Relâchez pour créer un document par fichier Word (.doc, .docx).",
+    "Release to create one document per Word file (.doc, .docx).",
+  ],
+  [
+    "document(s) créé(s) depuis des fichiers Word",
+    "document(s) created from Word files",
+  ],
+  ["fichier(s) n’ont pas pu être importés", "file(s) could not be imported"],
+  [
+    "fichier(s) refusé(s) : seuls les documents Word .doc ou .docx de 10 Mo maximum sont acceptés (20 fichiers par dépôt).",
+    "file(s) rejected: only Word .doc or .docx documents up to 10 MB are accepted (20 files per drop).",
+  ],
 ];
 
 export const frToEn = new Map(pairs);

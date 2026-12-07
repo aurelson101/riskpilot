@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Application\CurrentUser;
+use App\Application\RiskSimulationInput;
 use App\Domain\Risk\TreatmentSimulation;
-use App\Repository\ActionPlanRepository;
-use App\Repository\RiskScenarioRepository;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
@@ -15,7 +14,7 @@ use Symfony\Component\Routing\Attribute\Route;
 /** Simulation avant / après du traitement des risques : lecture seule, rien n'est modifié. */
 final readonly class RiskSimulationController
 {
-    public function __construct(private CurrentUser $currentUser, private RiskScenarioRepository $risks, private ActionPlanRepository $actions, private TreatmentSimulation $simulation)
+    public function __construct(private CurrentUser $currentUser, private RiskSimulationInput $input, private TreatmentSimulation $simulation)
     {
     }
 
@@ -30,22 +29,7 @@ final readonly class RiskSimulationController
             return new JsonResponse(['code' => 'VALIDATION_ERROR', 'message' => 'La liste des actions exclues est invalide.'], 422);
         }
         $actor = $this->currentUser->get();
-        $byRisk = [];
-        foreach ($this->actions->findVisibleTo($actor) as $action) {
-            $risk = $action->getRelatedRisk();
-            if (null === $risk || in_array($action->getStatus(), ['COMPLETED', 'CANCELLED'], true)) {
-                continue;
-            }
-            $byRisk[$risk->getId()][] = [
-                'id' => (int) $action->getId(), 'title' => $action->getTitle(), 'status' => $action->getStatus(),
-                'reduction' => (int) ($action->getExpectedRiskReduction() ?? 0), 'cost' => (float) ($action->getEstimatedCost() ?? 0),
-                'included' => !in_array($action->getId(), $excluded, true),
-            ];
-        }
-        $input = [];
-        foreach ($this->risks->findVisibleTo($actor) as $risk) {
-            $input[] = ['id' => (int) $risk->getId(), 'title' => $risk->getTitle(), 'status' => $risk->getStatus(), 'currentScore' => $risk->getCurrentRiskScore(), 'residualScore' => $risk->getResidualRiskScore(), 'actions' => $byRisk[$risk->getId()] ?? []];
-        }
+        $input = $this->input->build($actor, $excluded);
 
         return new JsonResponse($this->simulation->evaluate($input, $actor->getOrganization()->getRiskThresholds()), 200, ['Cache-Control' => 'private, no-store']);
     }

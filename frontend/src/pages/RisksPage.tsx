@@ -45,6 +45,7 @@ import type {
   Vulnerability,
 } from "../api/types";
 import { useAuth } from "../auth/useAuth";
+import { ExportMenu } from "../components/ExportMenu";
 import { RiskGovernancePanel } from "../components/RiskGovernancePanel";
 import { RiskScenarioLibraryDialog } from "../components/RiskScenarioLibraryDialog";
 import { DICP_AXES, scenarioToFormPatch } from "./riskLibrary";
@@ -278,24 +279,35 @@ export function RisksPage() {
             Scénarios évalués · {query.data?.length ?? 0} risque(s)
           </Typography>
         </Stack>
-        {canManage && (
-          <Stack direction="row" gap={1} flexWrap="wrap">
-            <Button
-              variant="outlined"
-              startIcon={<LibraryBooksOutlined />}
-              onClick={() => setLibraryOpen(true)}
-            >
-              Bibliothèque de scénarios
-            </Button>
-            <Button
-              variant="contained"
-              startIcon={<Add />}
-              onClick={openCreate}
-            >
-              Créer un risque
-            </Button>
-          </Stack>
-        )}
+        <Stack direction="row" gap={1} flexWrap="wrap">
+          <ExportMenu
+            registers={[
+              {
+                id: "risks",
+                label: "Registre des risques",
+                path: "/exports/risks",
+              },
+            ]}
+          />
+          {canManage && (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={<LibraryBooksOutlined />}
+                onClick={() => setLibraryOpen(true)}
+              >
+                Bibliothèque de scénarios
+              </Button>
+              <Button
+                variant="contained"
+                startIcon={<Add />}
+                onClick={openCreate}
+              >
+                Créer un risque
+              </Button>
+            </>
+          )}
+        </Stack>
       </Stack>
       {error && !dialogOpen && <Alert severity="error">{error}</Alert>}
       <RiskScenarioLibraryDialog

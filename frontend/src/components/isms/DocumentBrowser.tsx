@@ -50,6 +50,7 @@ import {
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 import type { IsmsDocument, User } from "../../api/types";
+import { ExportMenu } from "../ExportMenu";
 import {
   activeFilterCount,
   categoryCounts,
@@ -65,7 +66,8 @@ import {
   type SortKey,
 } from "../../pages/ismsDocuments";
 
-export type BulkAction = "ARCHIVE" | "CATEGORY" | "CLASSIFICATION" | "OWNER";
+export type BulkAction =
+  "ARCHIVE" | "CATEGORY" | "CLASSIFICATION" | "OWNER" | "REVIEW";
 type ViewMode = "cards" | "list";
 const VIEW_KEY = "riskpilot.isms.view";
 const SIZE_KEY = "riskpilot.isms.pageSize";
@@ -481,6 +483,25 @@ export function DocumentBrowser({
                   >
                     Changer de propriétaire
                   </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={bulkBusy}
+                    onClick={() => void runBulk("REVIEW", null)}
+                  >
+                    Envoyer en revue
+                  </Button>
+                  <ExportMenu
+                    size="small"
+                    label="Exporter la sélection"
+                    registers={[
+                      {
+                        id: "isms-documents",
+                        label: "Documents SMSI",
+                        query: `ids=${[...selected].join(",")}`,
+                      },
+                    ]}
+                  />
                   <Button
                     size="small"
                     variant="outlined"

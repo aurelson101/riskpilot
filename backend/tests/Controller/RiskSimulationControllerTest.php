@@ -110,4 +110,35 @@ final class RiskSimulationControllerTest extends WebTestCase
         $this->simulate(['excludedActionIds' => 'all']);
         self::assertResponseStatusCodeSame(422);
     }
+
+    public function testTheSimulationExportsToCsvExcelAndPdfAndHonoursExcludedActions(): void
+    {
+        foreach (['csv', 'xlsx', 'pdf'] as $format) {
+            $this->client->request('GET', '/api/exports/registers/risk-simulation.'.$format);
+            self::assertResponseIsSuccessful($format);
+        }
+        $this->client->request('GET', '/api/exports/registers/risk-simulation.csv');
+        $csv = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('Rançongiciel', $csv);
+        self::assertStringContainsString('Critique', $csv);
+        self::assertStringContainsString('Segmenter le réseau', $csv);
+        self::assertStringNotContainsString('CRITICAL', $csv);
+
+        $this->client->request('GET', '/api/exports/registers/risk-simulation.csv?excluded='.$this->actionId);
+        $withoutAction = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('Actions écartées', $withoutAction);
+        self::assertMatchesRegularExpression('/Rançongiciel.*Critique.*20.*Critique.*20/', $withoutAction, 'Sans l’action, le niveau après reste critique.');
+    }
+
+    public function testTheCopilotContextSummarisesTheTreatmentWithoutLeakingTitlesInMinimalMode(): void
+    {
+        $context = self::getContainer()->get(\App\Application\RegulatoryAiContext::class);
+
+        $minimal = $context->summary($this->owner, 'MINIMAL');
+        self::assertSame(2, $minimal['riskTreatment']['risks']);
+        self::assertSame(14, $minimal['riskTreatment']['pointsGained']);
+        self::assertSame(0, $minimal['riskTreatment']['highOrCriticalWithoutAction']);
+        self::assertArrayNotHasKey('riskTreatmentAlerts', $minimal);
+        self::assertStringNotContainsString('Rançongiciel', json_encode($minimal, JSON_THROW_ON_ERROR));
+    }
 }

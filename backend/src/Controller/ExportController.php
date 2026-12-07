@@ -57,10 +57,13 @@ final readonly class ExportController
     }
 
     /** Registres complets (actifs, mesures, PCA/PRA, exercices, incidents, tiers, systèmes d'IA) en CSV, Excel ou PDF. */
-    #[Route('/registers/{register<assets|controls|continuity|continuity-exercises|incidents|third-parties|ai-systems|isms-documents>}.{format<csv|xlsx|pdf>}', methods: ['GET'])]
-    public function register(string $register, string $format): Response
+    #[Route('/registers/{register<assets|controls|continuity|continuity-exercises|incidents|third-parties|ai-systems|isms-documents|audit-findings|risk-simulation>}.{format<csv|xlsx|pdf>}', methods: ['GET'])]
+    public function register(string $register, string $format, Request $request): Response
     {
-        return $this->export($format, RegisterExportRows::TITLES[$register], $register, $this->registers->rows($register, $this->currentUser->get()));
+        // ?ids=1,2 restreint les documents du SMSI exportés ; ?excluded=3,4 retire des actions de la simulation.
+        $options = ['ids' => $this->idList($request->query->get('ids')), 'excludedActionIds' => $this->idList($request->query->get('excluded'))];
+
+        return $this->export($format, RegisterExportRows::TITLES[$register], $register, $this->registers->rows($register, $this->currentUser->get(), $options));
     }
 
     /**
@@ -215,6 +218,16 @@ final readonly class ExportController
         }
 
         return $this->csvExporter->response($rows, $this->filename($prefix, 'csv'), $this->currentUser->get()->getLocale());
+    }
+
+    /** @return list<int> */
+    private function idList(mixed $raw): array
+    {
+        if (!is_string($raw) || '' === $raw) {
+            return [];
+        }
+
+        return array_slice(array_values(array_unique(array_map('intval', array_filter(explode(',', $raw), static fn (string $id): bool => ctype_digit($id))))), 0, 2000);
     }
 
     private function filename(string $prefix, string $extension): string

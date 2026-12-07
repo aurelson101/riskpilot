@@ -420,6 +420,29 @@ final class IsmsDocumentControllerTest extends WebTestCase
         self::assertSame([['id' => $document['id'], 'reason' => 'NOT_FOUND']], $this->payload()['skipped'], 'Un document d’une autre organisation reste invisible.');
     }
 
+    public function testBulkReviewSubmitsOnlyDraftsAndTheSelectionCanBeExported(): void
+    {
+        $this->authenticate($this->admin);
+        $draft = $this->createDocument('Politique brouillon');
+        $archived = $this->createDocument('Politique archivée');
+        $other = $this->createDocument('Politique hors sélection');
+        $this->json('PUT', '/api/isms-documents/'.$archived['id'], ['title' => 'Politique archivée', 'category' => 'Politique', 'status' => 'ARCHIVED', 'content' => 'Contenu']);
+
+        $this->json('POST', '/api/isms-documents/bulk', ['ids' => [$draft['id'], $archived['id']], 'action' => 'REVIEW']);
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, $this->payload()['updated']);
+        self::assertSame([['id' => $archived['id'], 'reason' => 'NOT_DRAFT']], $this->payload()['skipped']);
+        $this->client->request('GET', '/api/isms-documents/'.$draft['id']);
+        self::assertSame('IN_REVIEW', $this->payload()['status']);
+
+        $this->client->request('GET', '/api/exports/registers/isms-documents.csv?ids='.$draft['id'].','.$archived['id']);
+        $csv = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('Politique brouillon', $csv);
+        self::assertStringContainsString('Politique archivée', $csv);
+        self::assertStringNotContainsString('hors sélection', $csv, 'Seule la sélection est exportée.');
+        self::assertNotNull($other['id']);
+    }
+
     private function authenticate(User $user): void
     {
         $this->client->setServerParameter('HTTP_AUTHORIZATION', 'Bearer '.$this->tokens->create($user));

@@ -40,7 +40,7 @@ import {
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type DragEvent, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { IsmsDocument, User } from "../api/types";
@@ -55,8 +55,10 @@ import {
 import {
   classificationLabels,
   mandatoryStateLabels,
+  sortDroppedFiles,
   statusLabels,
   summarizeDocuments,
+  titleFromFileName,
   type MandatoryChecklist,
 } from "./ismsDocuments";
 import { enumLabel } from "../i18n/enumLabel";
@@ -116,6 +118,7 @@ export function IsmsDocumentsPage() {
   const [tab, setTab] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [dragging, setDragging] = useState(false);
   const [aclUserId, setAclUserId] = useState("");
   const [aclPermission, setAclPermission] = useState("READ");
   const [sharePassword, setSharePassword] = useState("");
@@ -238,10 +241,14 @@ export function IsmsDocumentsPage() {
       const unchanged = result.skipped.filter(
         (item) => item.reason === "UNCHANGED",
       ).length;
+      const notDraft = result.skipped.filter(
+        (item) => item.reason === "NOT_DRAFT",
+      ).length;
       setNotice(
         [
           `${result.updated} document(s) mis à jour`,
           unchanged ? `${unchanged} déjà dans cet état` : "",
+          notDraft ? `${notDraft} ignoré(s) car pas en brouillon` : "",
           forbidden ? `${forbidden} ignoré(s) faute de droits` : "",
         ]
           .filter(Boolean)
@@ -264,6 +271,55 @@ export function IsmsDocumentsPage() {
     )
       return;
     await bulk.mutateAsync({ ids, action, value }).catch(() => undefined);
+  };
+  const importFiles = useMutation({
+    mutationFn: async (files: File[]) => {
+      let created = 0;
+      let failed = 0;
+      for (const file of files) {
+        try {
+          const title = titleFromFileName(file.name);
+          const response = await api.post<IsmsDocument>("/isms-documents", {
+            ...emptyForm,
+            title,
+            category: selectedCategory ?? "Autre",
+            versionComment: "Importé par glisser-déposer",
+          });
+          const body = new FormData();
+          body.append("file", file);
+          await api.post(`/isms-documents/${response.data.id}/file`, body, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+          created += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      return { created, failed };
+    },
+    onSuccess: async ({ created, failed }) => {
+      await refresh();
+      setNotice(
+        [
+          created
+            ? `${created} document(s) créé(s) depuis des fichiers Word`
+            : "",
+          failed ? `${failed} fichier(s) n’ont pas pu être importés` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      );
+    },
+  });
+  const dropFiles = (list: FileList | null) => {
+    setDragging(false);
+    const { accepted, rejected } = sortDroppedFiles(Array.from(list ?? []));
+    if (rejected.length > 0) {
+      setError(
+        `${rejected.length} fichier(s) refusé(s) : seuls les documents Word .doc ou .docx de 10 Mo maximum sont acceptés (20 fichiers par dépôt).`,
+      );
+    }
+    if (accepted.length > 0) importFiles.mutate(accepted);
   };
   const deleteFile = useMutation({
     mutationFn: (id: number) => api.delete(`/isms-documents/${id}/file`),
@@ -381,8 +437,37 @@ export function IsmsDocumentsPage() {
   };
   const current = detail.data;
 
+  const hasFiles = (event: DragEvent<HTMLElement>) =>
+    Array.from(event.dataTransfer.types).includes("Files");
   return (
-    <Stack spacing={3}>
+    <Stack
+      spacing={3}
+      onDragOver={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+          setDragging(false);
+      }}
+      onDrop={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        dropFiles(event.dataTransfer.files);
+      }}
+      sx={{
+        borderRadius: 2,
+        outline: dragging ? "2px dashed" : "2px dashed transparent",
+        outlineColor: dragging ? "primary.main" : "transparent",
+        outlineOffset: 8,
+      }}
+    >
+      {dragging && (
+        <Alert severity="info" icon={<AttachFileOutlined />}>
+          Relâchez pour créer un document par fichier Word (.doc, .docx).
+        </Alert>
+      )}
       <Stack
         direction={{ xs: "column", sm: "row" }}
         justifyContent="space-between"
@@ -394,7 +479,8 @@ export function IsmsDocumentsPage() {
           </Typography>
           <Typography color="text.secondary">
             Politiques, procédures, registres et preuves : recherchez, filtrez
-            et classez vos documents
+            et classez vos documents. Glissez des fichiers Word ici pour les
+            ajouter.
           </Typography>
         </Box>
         <Stack direction="row" gap={1} flexWrap="wrap" alignItems="flex-start">

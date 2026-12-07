@@ -7,7 +7,9 @@ namespace App\Application;
 use App\Domain\Resilience\ContinuityReadiness;
 use App\Entity\Organization;
 use App\Entity\User;
+use App\Domain\Risk\TreatmentSimulation;
 use App\Repository\AssetRepository;
+use App\Repository\AuditProgramRepository;
 use App\Repository\ContinuityProcessRepository;
 use App\Repository\IsmsDocumentRepository;
 use App\Repository\SecurityControlRepository;
@@ -16,17 +18,18 @@ use App\Repository\ThirdPartyRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * Lignes des registres exportables (CSV, Excel, PDF) : actifs, mesures, continuité (PCA/PRA), exercices, incidents, tiers, systèmes d'IA.
+ * Lignes des registres exportables (CSV, Excel, PDF) : actifs, mesures, continuité (PCA/PRA), exercices, incidents, tiers, systèmes d'IA, documents du SMSI, constats d'audit, simulation de traitement.
  * Chaque cellule est lisible telle quelle : jamais de JSON brut, listes séparées par des virgules, libellés en clair.
  */
 final readonly class RegisterExportRows
 {
-    public const REGISTERS = ['assets', 'controls', 'continuity', 'continuity-exercises', 'incidents', 'third-parties', 'ai-systems', 'isms-documents'];
+    public const REGISTERS = ['assets', 'controls', 'continuity', 'continuity-exercises', 'incidents', 'third-parties', 'ai-systems', 'isms-documents', 'audit-findings', 'risk-simulation'];
 
     /** Intitulés des feuilles/documents, dans l'ordre du classeur Excel. */
     public const TITLES = [
         'assets' => 'Actifs', 'controls' => 'Mesures de sécurité', 'continuity' => 'PCA / PRA (RTO – RPO)', 'continuity-exercises' => 'Exercices PCA / PRA',
         'incidents' => 'Incidents', 'third-parties' => 'Tiers et fournisseurs', 'ai-systems' => 'Systèmes d’IA', 'isms-documents' => 'Documents SMSI',
+        'audit-findings' => 'Constats d’audit (NC)', 'risk-simulation' => 'Simulation de traitement',
     ];
 
     private const CRITICALITY = ['LOW' => 'Faible', 'MEDIUM' => 'Moyenne', 'HIGH' => 'Élevée', 'CRITICAL' => 'Critique'];
@@ -42,11 +45,19 @@ final readonly class RegisterExportRows
         private EntityManagerInterface $entityManager,
         private ContinuityReadiness $readiness,
         private IsmsDocumentRepository $ismsDocuments,
+        private AuditProgramRepository $auditPrograms,
+        private RiskSimulationInput $simulationInput,
+        private TreatmentSimulation $simulation,
     ) {
     }
 
-    /** @return list<list<int|float|string|\DateTimeInterface|null>> */
-    public function rows(string $register, User $actor): array
+    /**
+     * @param array{ids?: list<int>, excludedActionIds?: list<int>} $options `ids` restreint les documents SMSI exportés (sélection),
+     *                                                                       `excludedActionIds` retire des actions de la simulation
+     *
+     * @return list<list<int|float|string|\DateTimeInterface|null>>
+     */
+    public function rows(string $register, User $actor, array $options = []): array
     {
         $organization = $actor->getOrganization();
 
@@ -58,7 +69,9 @@ final readonly class RegisterExportRows
             'incidents' => $this->incidentRows($actor),
             'third-parties' => $this->thirdPartyRows($organization),
             'ai-systems' => $this->aiSystemRows($organization),
-            'isms-documents' => $this->ismsDocumentRows($actor),
+            'isms-documents' => $this->ismsDocumentRows($actor, $options['ids'] ?? []),
+            'audit-findings' => $this->auditFindingRows($actor),
+            'risk-simulation' => $this->simulationRows($actor, $options['excludedActionIds'] ?? []),
             default => throw new \InvalidArgumentException('Unknown register.'),
         };
     }
@@ -173,19 +186,75 @@ final readonly class RegisterExportRows
         return $rows;
     }
 
-    /** @return list<list<int|float|string|\DateTimeInterface|null>> */
-    private function ismsDocumentRows(User $actor): array
+    /**
+     * @param list<int> $ids
+     *
+     * @return list<list<int|float|string|\DateTimeInterface|null>>
+     */
+    private function ismsDocumentRows(User $actor, array $ids = []): array
     {
         $statuses = ['DRAFT' => 'Brouillon', 'IN_REVIEW' => 'En revue', 'APPROVED' => 'Approuvé', 'ARCHIVED' => 'Archivé'];
         $classifications = ['PUBLIC' => 'Public', 'INTERNAL' => 'Interne', 'CONFIDENTIAL' => 'Confidentiel', 'RESTRICTED' => 'Restreint'];
         $rows = [['ID', 'Document', 'Catégorie', 'Statut', 'Classification', 'Visibilité', 'Propriétaire', 'Version', 'Approuvé par', 'Approuvé le', 'Prochaine revue', 'Revue en retard', 'Fichier joint', 'Modifié le']];
         foreach ($this->ismsDocuments->findVisibleTo($actor) as $document) {
+            if ([] !== $ids && !in_array($document->getId(), $ids, true)) {
+                continue;
+            }
             $rows[] = [
                 $document->getId(), $document->getTitle(), $document->getCategory(), $statuses[$document->getStatus()] ?? $document->getStatus(), $classifications[$document->getClassification()] ?? $document->getClassification(),
                 'RESTRICTED' === $document->getVisibility() ? 'Restreinte' : 'Organisation', $this->person($document->getOwner()), $document->getCurrentVersion(), $this->person($document->getApprovedBy()),
                 $document->getApprovedAt(), $document->getNextReviewAt(), $document->isReviewOverdue() ? 'Oui' : 'Non', $document->getFileName(), $document->getUpdatedAt(),
             ];
         }
+
+        return $rows;
+    }
+
+    /** @return list<list<int|float|string|\DateTimeInterface|null>> */
+    private function auditFindingRows(User $actor): array
+    {
+        $types = ['OBSERVATION' => 'Observation', 'MINOR_NONCONFORMITY' => 'Non-conformité mineure', 'MAJOR_NONCONFORMITY' => 'Non-conformité majeure', 'OPPORTUNITY' => 'Opportunité d’amélioration'];
+        $statuses = ['OPEN' => 'Ouvert', 'ANALYSIS' => 'En analyse', 'ACTION_IN_PROGRESS' => 'Action en cours', 'EFFECTIVENESS_REVIEW' => 'Revue d’efficacité', 'CLOSED' => 'Clos', 'REJECTED' => 'Rejeté'];
+        $rows = [['ID', 'Programme', 'Mission', 'Type', 'Constat', 'Description', 'Statut', 'Responsable', 'Échéance', 'Cause racine', 'Correction', 'Action corrective', 'Action préventive', 'Conclusion d’efficacité', 'Actions liées']];
+        foreach ($this->auditPrograms->findVisibleTo($actor) as $program) {
+            foreach ($program->getEngagements() as $engagement) {
+                foreach ($engagement->getFindings() as $finding) {
+                    $rows[] = [
+                        $finding->getId(), $program->getTitle(), $engagement->getTitle(), $types[$finding->getType()] ?? $finding->getType(), $finding->getTitle(), $finding->getDescription(),
+                        $statuses[$finding->getStatus()] ?? $finding->getStatus(), $this->person($finding->getOwner()), $finding->getDueAt(), $finding->getRootCause(), $finding->getCorrection(),
+                        $finding->getCorrectiveAction(), $finding->getPreventiveAction(), $finding->getEffectivenessConclusion(),
+                        implode(', ', array_map(static fn ($action): string => $action->getTitle(), $finding->getActions()->toArray())),
+                    ];
+                }
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Simulation avant / après : une ligne par risque (niveaux et scores avant, après, cible), le coût et le reste à faire.
+     *
+     * @param list<int> $excluded
+     *
+     * @return list<list<int|float|string|\DateTimeInterface|null>>
+     */
+    private function simulationRows(User $actor, array $excluded): array
+    {
+        $levels = ['LOW' => 'Faible', 'MODERATE' => 'Modéré', 'HIGH' => 'Élevé', 'CRITICAL' => 'Critique'];
+        $result = $this->simulation->evaluate($this->simulationInput->build($actor, $excluded), $actor->getOrganization()->getRiskThresholds());
+        $rows = [['ID', 'Risque', 'Niveau actuel', 'Score actuel', 'Niveau après actions', 'Score après actions', 'Niveau cible', 'Score cible', 'Points gagnés', 'Écart restant', 'Cible atteinte', 'Coût estimé', 'Priorité sans traitement', 'Actions retenues', 'Actions écartées']];
+        foreach ($result['risks'] as $risk) {
+            $kept = array_filter($risk['actions'], static fn (array $action): bool => $action['included']);
+            $dropped = array_filter($risk['actions'], static fn (array $action): bool => !$action['included']);
+            $rows[] = [
+                $risk['id'], $risk['title'], $levels[$risk['before']['level']] ?? $risk['before']['level'], $risk['before']['score'], $levels[$risk['after']['level']] ?? $risk['after']['level'], $risk['after']['score'],
+                $levels[$risk['target']['level']] ?? $risk['target']['level'], $risk['target']['score'], $risk['pointsGained'], $risk['remainingGap'], $this->yesNo($risk['reachesTarget']), $risk['cost'],
+                $risk['untreatedPriority'] ? 'Oui' : 'Non', implode(' ; ', array_column($kept, 'title')), implode(' ; ', array_column($dropped, 'title')),
+            ];
+        }
+        $summary = $result['summary'];
+        $rows[] = [null, 'Total', null, $summary['scoreBefore'], null, $summary['scoreAfter'], null, $summary['scoreTarget'], $summary['pointsGained'], null, null, $summary['cost'], $summary['untreatedPriority'], null, null];
 
         return $rows;
     }

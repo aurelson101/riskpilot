@@ -219,3 +219,38 @@ export function activeFilterCount(filters: DocumentFilters): number {
     filters.withFile,
   ].filter(Boolean).length;
 }
+
+export const MAX_WORD_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_DROPPED_FILES = 20;
+
+/** Titre proposé pour un document créé à partir d'un fichier Word : le nom sans extension, lisible. */
+export function titleFromFileName(name: string): string {
+  const title = name
+    .replace(/\.(docx?|DOCX?)$/, "")
+    .replace(/[_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return (title || "Document importé").slice(0, 200);
+}
+
+export type RejectedFile = { name: string; reason: "TYPE" | "SIZE" | "LIMIT" };
+
+/** Trie les fichiers déposés : seuls les .doc/.docx de 10 Mo au plus sont acceptés, 20 fichiers par dépôt. */
+export function sortDroppedFiles<T extends { name: string; size: number }>(
+  files: readonly T[],
+): { accepted: T[]; rejected: RejectedFile[] } {
+  const accepted: T[] = [];
+  const rejected: RejectedFile[] = [];
+  for (const file of files) {
+    if (!/\.docx?$/i.test(file.name)) {
+      rejected.push({ name: file.name, reason: "TYPE" });
+    } else if (file.size < 1 || file.size > MAX_WORD_FILE_BYTES) {
+      rejected.push({ name: file.name, reason: "SIZE" });
+    } else if (accepted.length >= MAX_DROPPED_FILES) {
+      rejected.push({ name: file.name, reason: "LIMIT" });
+    } else {
+      accepted.push(file);
+    }
+  }
+  return { accepted, rejected };
+}

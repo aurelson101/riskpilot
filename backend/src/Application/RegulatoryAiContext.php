@@ -8,6 +8,7 @@ use App\Domain\Regulatory\CraProductReadiness;
 use App\Domain\Regulatory\DoraRegisterCompleteness;
 use App\Domain\Regulatory\RegulatoryDeadlines;
 use App\Domain\Resilience\ContinuityReadiness;
+use App\Domain\Risk\TreatmentSimulation;
 use App\Entity\IctArrangement;
 use App\Entity\User;
 use App\Repository\AiSystemRepository;
@@ -17,7 +18,7 @@ use App\Repository\IctArrangementRepository;
 use App\Repository\RegulatoryIncidentRepository;
 
 /**
- * Synthèse des volets réglementaires (DORA, CRA, AI Act) et de la continuité (PCA/PRA, RTO/RPO) transmise au copilote. Elle suit la politique de données de
+ * Synthèse des volets réglementaires (DORA, CRA, AI Act), de la continuité (PCA/PRA, RTO/RPO) et de la simulation de traitement des risques transmise au copilote. Elle suit la politique de données de
  * l'organisation : des compteurs seulement en mode MINIMAL, quelques échéances nommées en mode CONTEXTUAL. Aucune
  * description libre d'incident ni de produit n'est transmise.
  */
@@ -33,6 +34,8 @@ final readonly class RegulatoryAiContext
         private DoraRegisterCompleteness $doraCompleteness,
         private ContinuityProcessRepository $processes,
         private ContinuityReadiness $continuityReadiness,
+        private RiskSimulationInput $simulationInput,
+        private TreatmentSimulation $simulation,
     ) {
     }
 
@@ -90,6 +93,18 @@ final readonly class RegulatoryAiContext
             }
         }
         $context['continuity'] = ['processes' => array_sum($levels), 'ready' => $levels['OK'], 'toWatch' => $levels['WARNING'], 'alert' => $levels['ALERT'], 'rtoNotMet' => $rtoNotMet, 'withoutExercise' => $withoutExercise];
+        $simulation = $this->simulation->evaluate($this->simulationInput->build($actor), $actor->getOrganization()->getRiskThresholds());
+        $context['riskTreatment'] = [
+            'risks' => $simulation['summary']['risks'], 'scoreBefore' => $simulation['summary']['scoreBefore'], 'scoreAfterPlannedActions' => $simulation['summary']['scoreAfter'],
+            'pointsGained' => $simulation['summary']['pointsGained'], 'plannedCost' => $simulation['summary']['cost'],
+            'highOrCriticalWithoutAction' => $simulation['summary']['untreatedPriority'], 'notReachingTarget' => $simulation['summary']['notReachingTarget'],
+        ];
+        if ('CONTEXTUAL' === $dataPolicy) {
+            $context['riskTreatmentAlerts'] = array_slice(array_map(
+                static fn (array $risk): array => ['risk' => mb_substr($risk['title'], 0, 120), 'scoreBefore' => $risk['before']['score'], 'scoreAfter' => $risk['after']['score'], 'targetScore' => $risk['target']['score']],
+                array_values(array_filter($simulation['risks'], static fn (array $risk): bool => !$risk['reachesTarget'])),
+            ), 0, 5);
+        }
         if ('CONTEXTUAL' === $dataPolicy) {
             $context['continuityAlerts'] = array_slice($attention, 0, 5);
         }

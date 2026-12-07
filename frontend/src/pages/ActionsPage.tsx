@@ -57,6 +57,7 @@ import type {
 } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
+import { ExportMenu } from "../components/ExportMenu";
 import { useConfirmation } from "../components/confirmation-context";
 import axios from "axios";
 import { averageActionProgress } from "./actionProgress";
@@ -505,39 +506,50 @@ export function ActionsPage() {
             Pilotage des traitements · {actions.length} action(s)
           </Typography>
         </Stack>
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          value={view}
-          onChange={(_, value) => value && setView(value)}
-          aria-label="Mode d’affichage"
-          sx={{
-            width: { xs: "100%", sm: "auto" },
-            "& .MuiToggleButton-root": {
-              flex: { xs: 1, sm: "initial" },
-              minHeight: 44,
-              px: { xs: 1, sm: 1.5 },
-            },
-            "& .MuiToggleButton-root.Mui-selected": {
-              bgcolor: "primary.main",
-              color: "primary.contrastText",
-              "&:hover": { bgcolor: "primary.dark" },
-            },
-          }}
-        >
-          <ToggleButton value="table">
-            <TableRowsOutlined sx={{ mr: 1 }} />
-            Tableau
-          </ToggleButton>
-          <ToggleButton value="kanban">
-            <ViewKanbanOutlined sx={{ mr: 1 }} />
-            Kanban
-          </ToggleButton>
-          <ToggleButton value="calendar">
-            <CalendarMonthOutlined sx={{ mr: 1 }} />
-            Calendrier
-          </ToggleButton>
-        </ToggleButtonGroup>
+        <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center">
+          <ExportMenu
+            registers={[
+              {
+                id: "actions",
+                label: "Plans d’action",
+                path: "/exports/actions",
+              },
+            ]}
+          />
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={view}
+            onChange={(_, value) => value && setView(value)}
+            aria-label="Mode d’affichage"
+            sx={{
+              width: { xs: "100%", sm: "auto" },
+              "& .MuiToggleButton-root": {
+                flex: { xs: 1, sm: "initial" },
+                minHeight: 44,
+                px: { xs: 1, sm: 1.5 },
+              },
+              "& .MuiToggleButton-root.Mui-selected": {
+                bgcolor: "primary.main",
+                color: "primary.contrastText",
+                "&:hover": { bgcolor: "primary.dark" },
+              },
+            }}
+          >
+            <ToggleButton value="table">
+              <TableRowsOutlined sx={{ mr: 1 }} />
+              Tableau
+            </ToggleButton>
+            <ToggleButton value="kanban">
+              <ViewKanbanOutlined sx={{ mr: 1 }} />
+              Kanban
+            </ToggleButton>
+            <ToggleButton value="calendar">
+              <CalendarMonthOutlined sx={{ mr: 1 }} />
+              Calendrier
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
         {canManage && (
           <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
             Créer une action

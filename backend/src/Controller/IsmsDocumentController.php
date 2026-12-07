@@ -57,7 +57,7 @@ final readonly class IsmsDocumentController
     }
 
     /**
-     * Action groupée sur une sélection de documents : archiver, changer de catégorie, de classification ou de propriétaire.
+     * Action groupée sur une sélection de documents : archiver, changer de catégorie, de classification ou de propriétaire, ou soumettre des brouillons à la revue.
      * Chaque document est contrôlé à part (le même droit que l'action individuelle) : ceux que l'utilisateur ne peut pas
      * modifier sont signalés et ignorés, sans bloquer les autres.
      */
@@ -70,7 +70,7 @@ final readonly class IsmsDocumentController
         $action = $input['action'] ?? null;
         $value = $input['value'] ?? null;
         if (!is_array($ids) || [] === $ids || count($ids) > 200 || array_filter($ids, static fn (mixed $id): bool => !is_int($id)) !== []
-            || !is_string($action) || !in_array($action, ['ARCHIVE', 'CATEGORY', 'CLASSIFICATION', 'OWNER'], true)) {
+            || !is_string($action) || !in_array($action, ['ARCHIVE', 'CATEGORY', 'CLASSIFICATION', 'OWNER', 'REVIEW'], true)) {
             return $this->invalid('Sélection ou action invalide (200 documents au plus).');
         }
         $owner = null;
@@ -94,13 +94,21 @@ final readonly class IsmsDocumentController
                 $skipped[] = ['id' => $id, 'reason' => 'NOT_FOUND'];
                 continue;
             }
-            // Changer la catégorie demande le droit d'édition ; le reste engage la gouvernance du document.
-            if ('CATEGORY' === $action ? !$this->access->canEdit($document, $actor) : !$this->access->canManage($document, $actor)) {
+            // Changer la catégorie ou soumettre à la revue demande le droit d'édition ; le reste engage la gouvernance du document.
+            if (in_array($action, ['CATEGORY', 'REVIEW'], true) ? !$this->access->canEdit($document, $actor) : !$this->access->canManage($document, $actor)) {
                 $skipped[] = ['id' => $id, 'reason' => 'FORBIDDEN'];
                 continue;
             }
             $category = 'CATEGORY' === $action ? trim((string) $value) : $document->getCategory();
-            $status = 'ARCHIVE' === $action ? 'ARCHIVED' : $document->getStatus();
+            if ('REVIEW' === $action && 'DRAFT' !== $document->getStatus()) {
+                $skipped[] = ['id' => $id, 'reason' => 'NOT_DRAFT'];
+                continue;
+            }
+            $status = match ($action) {
+                'ARCHIVE' => 'ARCHIVED',
+                'REVIEW' => 'IN_REVIEW',
+                default => $document->getStatus(),
+            };
             $classification = 'CLASSIFICATION' === $action ? (string) $value : $document->getClassification();
             $changed = $document->updateMetadata($document->getTitle(), $category, $status, $classification, $document->getVisibility(), $owner ?? $document->getOwner());
             if (!$changed) {
@@ -111,6 +119,7 @@ final readonly class IsmsDocumentController
                 'ARCHIVE' => 'archivage',
                 'CATEGORY' => 'changement de catégorie',
                 'CLASSIFICATION' => 'changement de classification',
+                'REVIEW' => 'envoi en revue',
                 default => 'changement de propriétaire',
             });
             ++$updated;

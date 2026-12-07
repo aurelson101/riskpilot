@@ -195,6 +195,20 @@ describe("DocumentBrowser", () => {
     );
   });
 
+  it("sends the selected drafts to review and offers to export the selection", async () => {
+    const props = renderBrowser();
+    fireEvent.click(
+      screen.getByLabelText("Sélectionner Politique de sécurité"),
+    );
+    expect(
+      screen.getByRole("button", { name: "Exporter la sélection" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer en revue" }));
+    await waitFor(() =>
+      expect(props.onBulk).toHaveBeenCalledWith("REVIEW", null, [1]),
+    );
+  });
+
   it("changes the category of the selection through a dialog", async () => {
     const props = renderBrowser();
     fireEvent.click(

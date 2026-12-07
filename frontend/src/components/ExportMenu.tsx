@@ -12,7 +12,16 @@ import { downloadApiFile } from "../api/download";
 
 export type ExportFormat = "csv" | "xlsx" | "pdf";
 
-export type ExportRegister = { id: string; label: string };
+/**
+ * `path` remplace l'adresse par défaut des registres (ex. « /exports/risks ») ; `query` ajoute des paramètres
+ * (sélection de documents, actions écartées d'une simulation…).
+ */
+export type ExportRegister = {
+  id: string;
+  label: string;
+  path?: string;
+  query?: string;
+};
 
 const formats: Array<{ id: ExportFormat; label: string }> = [
   { id: "xlsx", label: "Excel" },
@@ -24,20 +33,28 @@ const formats: Array<{ id: ExportFormat; label: string }> = [
  * Bouton « Exporter » : un menu pour obtenir un registre en Excel, CSV ou PDF, sans aucune saisie technique.
  * Avec plusieurs registres (ex. processus, exercices, incidents), chacun a sa propre section.
  */
-export function ExportMenu({ registers }: { registers: ExportRegister[] }) {
+export function ExportMenu({
+  registers,
+  label = "Exporter",
+  size,
+}: {
+  registers: ExportRegister[];
+  label?: string;
+  size?: "small" | "medium";
+}) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const grouped = registers.length > 1;
 
-  const download = async (register: string, format: ExportFormat) => {
+  const download = async (register: ExportRegister, format: ExportFormat) => {
     setAnchor(null);
     setBusy(true);
     setFailed(false);
     try {
       await downloadApiFile(
-        `/exports/registers/${register}.${format}`,
-        `${register}.${format}`,
+        `${register.path ?? `/exports/registers/${register.id}`}.${format}${register.query ? `?${register.query}` : ""}`,
+        `${register.id}.${format}`,
       );
     } catch {
       setFailed(true);
@@ -52,11 +69,12 @@ export function ExportMenu({ registers }: { registers: ExportRegister[] }) {
         variant="outlined"
         color="success"
         startIcon={<DownloadOutlined />}
+        size={size}
         disabled={busy}
         aria-haspopup="menu"
         onClick={(event) => setAnchor(event.currentTarget)}
       >
-        {busy ? "Export en cours…" : "Exporter"}
+        {busy ? "Export en cours…" : label}
       </Button>
       <Menu
         anchorEl={anchor}
@@ -65,12 +83,16 @@ export function ExportMenu({ registers }: { registers: ExportRegister[] }) {
       >
         {registers.flatMap((register) => [
           ...(grouped
-            ? [<ListSubheader key={`${register.id}-title`}>{register.label}</ListSubheader>]
+            ? [
+                <ListSubheader key={`${register.id}-title`}>
+                  {register.label}
+                </ListSubheader>,
+              ]
             : []),
           ...formats.map((format) => (
             <MenuItem
               key={`${register.id}-${format.id}`}
-              onClick={() => void download(register.id, format.id)}
+              onClick={() => void download(register, format.id)}
             >
               {grouped ? format.label : `${register.label} · ${format.label}`}
             </MenuItem>

@@ -31,6 +31,7 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
+import { ExportMenu } from "../components/ExportMenu";
 import { enumLabel } from "../i18n/enumLabel";
 import {
   coverage,
@@ -230,14 +231,27 @@ export function RiskSimulationPage() {
             n’est modifié.
           </Typography>
         </div>
-        {excluded.size > 0 && (
-          <Button
-            startIcon={<RestartAltOutlined />}
-            onClick={() => setExcluded(new Set())}
-          >
-            {`Rétablir toutes les actions (${excluded.size} retirée(s))`}
-          </Button>
-        )}
+        <Stack direction="row" gap={1} flexWrap="wrap" alignItems="flex-start">
+          {excluded.size > 0 && (
+            <Button
+              startIcon={<RestartAltOutlined />}
+              onClick={() => setExcluded(new Set())}
+            >
+              {`Rétablir toutes les actions (${excluded.size} retirée(s))`}
+            </Button>
+          )}
+          <ExportMenu
+            registers={[
+              {
+                id: "risk-simulation",
+                label: "Simulation de traitement",
+                query: excluded.size
+                  ? `excluded=${[...excluded].join(",")}`
+                  : undefined,
+              },
+            ]}
+          />
+        </Stack>
       </Stack>
 
       {summary.risks === 0 ? (

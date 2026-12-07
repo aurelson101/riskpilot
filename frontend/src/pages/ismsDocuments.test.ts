@@ -8,7 +8,9 @@ import {
   isReviewDue,
   paginate,
   sortDocuments,
+  sortDroppedFiles,
   summarizeDocuments,
+  titleFromFileName,
 } from "./ismsDocuments";
 
 const doc = (
@@ -184,5 +186,32 @@ describe("categoryCounts, paginate and activeFilterCount", () => {
         category: "A",
       }),
     ).toBe(3);
+  });
+});
+
+describe("dropped Word files", () => {
+  it("proposes a readable title from the file name", () => {
+    expect(titleFromFileName("Politique_de_sauvegarde.docx")).toBe(
+      "Politique de sauvegarde",
+    );
+    expect(titleFromFileName("PSSI  v2.DOC")).toBe("PSSI v2");
+    expect(titleFromFileName(".docx")).toBe("Document importé");
+  });
+
+  it("keeps only Word files of a reasonable size, 20 per drop", () => {
+    const word = (name: string, size = 1000) => ({ name, size });
+    const { accepted, rejected } = sortDroppedFiles([
+      word("a.docx"),
+      word("b.pdf"),
+      word("c.doc", 11 * 1024 * 1024),
+      word("vide.docx", 0),
+      ...Array.from({ length: 21 }, (_, index) => word(`n${index}.docx`)),
+    ]);
+    expect(accepted).toHaveLength(20);
+    expect(rejected.filter((item) => item.reason === "TYPE")).toEqual([
+      { name: "b.pdf", reason: "TYPE" },
+    ]);
+    expect(rejected.filter((item) => item.reason === "SIZE")).toHaveLength(2);
+    expect(rejected.filter((item) => item.reason === "LIMIT")).toHaveLength(2);
   });
 });
