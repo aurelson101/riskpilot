@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Add, ArchiveOutlined, EditOutlined } from "@mui/icons-material";
+import {
+  Add,
+  ArchiveOutlined,
+  EditOutlined,
+  LibraryBooksOutlined,
+} from "@mui/icons-material";
 import {
   Alert,
   Button,
@@ -28,6 +33,7 @@ import axios from "axios";
 import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import type {
+  RiskScenarioTemplate,
   Asset,
   Organization,
   RiskLevel,
@@ -40,6 +46,8 @@ import type {
 } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { RiskGovernancePanel } from "../components/RiskGovernancePanel";
+import { RiskScenarioLibraryDialog } from "../components/RiskScenarioLibraryDialog";
+import { DICP_AXES, scenarioToFormPatch } from "./riskLibrary";
 import { useConfirmation } from "../components/confirmation-context";
 
 const levelLabels: Record<RiskLevel, string> = {
@@ -130,6 +138,7 @@ export function RisksPage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [editing, setEditing] = useState<RiskScenario | null>(null);
   const [form, setForm] = useState<RiskForm>(emptyForm);
   const [error, setError] = useState("");
@@ -188,6 +197,21 @@ export function RisksPage() {
     setEditing(null);
     setForm({ ...emptyForm, riskOwnerId: user?.id ?? "" });
     setError("");
+    setDialogOpen(true);
+  }
+  function openFromLibrary(template: RiskScenarioTemplate) {
+    setEditing(null);
+    setForm({
+      ...emptyForm,
+      riskOwnerId: user?.id ?? "",
+      ...scenarioToFormPatch(
+        template,
+        threats.data ?? [],
+        vulnerabilities.data ?? [],
+      ),
+    });
+    setError("");
+    setLibraryOpen(false);
     setDialogOpen(true);
   }
   function openEdit(risk: RiskScenario) {
@@ -254,12 +278,26 @@ export function RisksPage() {
           </Typography>
         </Stack>
         {canManage && (
-          <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
-            Créer un risque
-          </Button>
+          <Stack direction="row" gap={1} flexWrap="wrap">
+            <Button
+              variant="outlined"
+              startIcon={<LibraryBooksOutlined />}
+              onClick={() => setLibraryOpen(true)}
+            >
+              Bibliothèque de scénarios
+            </Button>
+            <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
+              Créer un risque
+            </Button>
+          </Stack>
         )}
       </Stack>
       {error && !dialogOpen && <Alert severity="error">{error}</Alert>}
+      <RiskScenarioLibraryDialog
+        open={libraryOpen}
+        onClose={() => setLibraryOpen(false)}
+        onPick={openFromLibrary}
+      />
       <RiskGovernancePanel risks={query.data ?? []} />
       <Card variant="outlined">
         <CardContent>
@@ -377,6 +415,19 @@ export function RisksPage() {
           <DialogContent>
             <Stack spacing={2} sx={{ pt: 1 }}>
               {error && <Alert severity="error">{error}</Alert>}
+              {form.methodData.libraryScenario && (
+                <Alert severity="info">
+                  <span>Scénario issu de la bibliothèque</span>
+                  {" : "}
+                  {DICP_AXES.map(
+                    ([letter, axis]) =>
+                      `${letter}${form.methodData[`dicp${axis[0].toUpperCase()}${axis.slice(1)}`] ?? "0"}`,
+                  ).join(" ")}
+                  {form.methodData.suggestedControls
+                    ? ` · ${form.methodData.suggestedControls}`
+                    : ""}
+                </Alert>
+              )}
               <TextField
                 required
                 label="Titre"

@@ -446,3 +446,27 @@ export interface IsmsDocument {
   acl?: IsmsDocumentAcl[];
   shares?: IsmsDocumentShare[];
 }
+
+/** Scénario générique de la bibliothèque (GET /api/risk-scenario-library). */
+export interface RiskScenarioTemplate {
+  key: string;
+  title: string;
+  description: string;
+  family: string;
+  threat: string;
+  threatCategory: string;
+  dicp: {
+    availability: number;
+    integrity: number;
+    confidentiality: number;
+    proof: number;
+  };
+  vulnerabilities: string[];
+  controls: string[];
+  likelihood: number;
+  impact: number;
+}
+export interface RiskScenarioLibrary {
+  families: string[];
+  scenarios: RiskScenarioTemplate[];
+}

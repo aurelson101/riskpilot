@@ -92,6 +92,15 @@ SCIM 2.0 (`/api/scim/v2`, clé de service avec la portée `scim:write`, en `Auth
 
 `GET /api/exports/{risks|actions}.{csv|xlsx|pdf}`, `/api/exports/compliance/{id}.{csv|xlsx|pdf}`, `/api/exports/workbook.xlsx` (classeur multi-feuilles : risques, actions et, avec `?assessment=ID`, conformité) et `/api/audit-logs/export.{csv|xlsx|pdf}` (preuve d'audit avec verdict d'intégrité de la chaîne). Tous les CSV passent par un exporteur unique (UTF-8 avec BOM, `;`, CRLF, nombres et dates conservés, injection de formules neutralisée). Les classeurs Excel contiennent de vraies cellules date et une feuille « Informations » ; les PDF d'export ouvrent sur un tableau de synthèse. Chaque téléchargement (réponse en pièce jointe) est inscrit dans l'audit scellé (action `EXPORT` : chemin, fichier, taille) et limité à 20 par minute et par utilisateur (HTTP 429, `Retry-After`) ; les exports ne comptent pas comme activité dans le rapport annuel.
 
+## Bibliothèque de scénarios de risque
+
+`GET /api/risk-scenario-library` (tout utilisateur authentifié) renvoie `families` et
+`scenarios` : clé stable, titre, description, famille, menace type, impacts `dicp`
+(`availability`, `integrity`, `confidentiality`, `proof`, de 0 à 4), vulnérabilités
+habituelles, références de mesures ISO/IEC 27001:2022 à envisager et cotation indicative
+(`likelihood`, `impact`, de 1 à 5). Le contenu est commun à toutes les organisations et en
+lecture seule ; la création d'un risque passe par `POST /api/risks`.
+
 ## Copilote IA et brouillon de risque
 
 `PUT /api/settings/ai` n'accepte que les fournisseurs `MISTRAL`, `OPENAI`, `GEMINI` et
