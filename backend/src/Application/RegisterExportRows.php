@@ -9,6 +9,7 @@ use App\Entity\Organization;
 use App\Entity\User;
 use App\Repository\AssetRepository;
 use App\Repository\ContinuityProcessRepository;
+use App\Repository\IsmsDocumentRepository;
 use App\Repository\SecurityControlRepository;
 use App\Repository\SecurityIncidentRepository;
 use App\Repository\ThirdPartyRepository;
@@ -20,12 +21,12 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class RegisterExportRows
 {
-    public const REGISTERS = ['assets', 'controls', 'continuity', 'continuity-exercises', 'incidents', 'third-parties', 'ai-systems'];
+    public const REGISTERS = ['assets', 'controls', 'continuity', 'continuity-exercises', 'incidents', 'third-parties', 'ai-systems', 'isms-documents'];
 
     /** Intitulés des feuilles/documents, dans l'ordre du classeur Excel. */
     public const TITLES = [
         'assets' => 'Actifs', 'controls' => 'Mesures de sécurité', 'continuity' => 'PCA / PRA (RTO – RPO)', 'continuity-exercises' => 'Exercices PCA / PRA',
-        'incidents' => 'Incidents', 'third-parties' => 'Tiers et fournisseurs', 'ai-systems' => 'Systèmes d’IA',
+        'incidents' => 'Incidents', 'third-parties' => 'Tiers et fournisseurs', 'ai-systems' => 'Systèmes d’IA', 'isms-documents' => 'Documents SMSI',
     ];
 
     private const CRITICALITY = ['LOW' => 'Faible', 'MEDIUM' => 'Moyenne', 'HIGH' => 'Élevée', 'CRITICAL' => 'Critique'];
@@ -40,6 +41,7 @@ final readonly class RegisterExportRows
         private ThirdPartyRepository $thirdParties,
         private EntityManagerInterface $entityManager,
         private ContinuityReadiness $readiness,
+        private IsmsDocumentRepository $ismsDocuments,
     ) {
     }
 
@@ -56,6 +58,7 @@ final readonly class RegisterExportRows
             'incidents' => $this->incidentRows($actor),
             'third-parties' => $this->thirdPartyRows($organization),
             'ai-systems' => $this->aiSystemRows($organization),
+            'isms-documents' => $this->ismsDocumentRows($actor),
             default => throw new \InvalidArgumentException('Unknown register.'),
         };
     }
@@ -164,6 +167,23 @@ final readonly class RegisterExportRows
                 $system->getId(), $system->getName(), $system->getPurpose(), $system->getProvider(), $system->getModel(), $system->getAiActRole(), $system->getAnnexIiiCategory(),
                 $system->isGeneralPurpose() ? 'Oui' : 'Non', $system->getRiskLevel(), $system->getStatus(), $system->getHumanOversight(), implode(', ', $system->getDataCategories()),
                 $system->getEuRegistrationReference(), $this->person($system->getOwner()), $system->getReviewAt(), $system->getUpdatedAt(),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** @return list<list<int|float|string|\DateTimeInterface|null>> */
+    private function ismsDocumentRows(User $actor): array
+    {
+        $statuses = ['DRAFT' => 'Brouillon', 'IN_REVIEW' => 'En revue', 'APPROVED' => 'Approuvé', 'ARCHIVED' => 'Archivé'];
+        $classifications = ['PUBLIC' => 'Public', 'INTERNAL' => 'Interne', 'CONFIDENTIAL' => 'Confidentiel', 'RESTRICTED' => 'Restreint'];
+        $rows = [['ID', 'Document', 'Catégorie', 'Statut', 'Classification', 'Visibilité', 'Propriétaire', 'Version', 'Approuvé par', 'Approuvé le', 'Prochaine revue', 'Revue en retard', 'Fichier joint', 'Modifié le']];
+        foreach ($this->ismsDocuments->findVisibleTo($actor) as $document) {
+            $rows[] = [
+                $document->getId(), $document->getTitle(), $document->getCategory(), $statuses[$document->getStatus()] ?? $document->getStatus(), $classifications[$document->getClassification()] ?? $document->getClassification(),
+                'RESTRICTED' === $document->getVisibility() ? 'Restreinte' : 'Organisation', $this->person($document->getOwner()), $document->getCurrentVersion(), $this->person($document->getApprovedBy()),
+                $document->getApprovedAt(), $document->getNextReviewAt(), $document->isReviewOverdue() ? 'Oui' : 'Non', $document->getFileName(), $document->getUpdatedAt(),
             ];
         }
 

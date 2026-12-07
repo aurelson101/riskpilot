@@ -48,6 +48,14 @@ import type { IsmsDocument, User } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
 import { useConfirmation } from "../components/confirmation-context";
+import { ExportMenu } from "../components/ExportMenu";
+import {
+  classificationLabels,
+  mandatoryStateLabels,
+  statusLabels,
+  summarizeDocuments,
+  type MandatoryChecklist,
+} from "./ismsDocuments";
 
 const categories = [
   "Politique",
@@ -96,6 +104,8 @@ export function IsmsDocumentsPage() {
   const [searchParams] = useSearchParams();
   const selectedCategory = searchParams.get("category")?.trim() || null;
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<IsmsDocument | null>(null);
@@ -114,6 +124,11 @@ export function IsmsDocumentsPage() {
     queryKey: ["isms-documents"],
     queryFn: async () =>
       (await api.get<IsmsDocument[]>("/isms-documents")).data,
+  });
+  const mandatory = useQuery({
+    queryKey: ["isms-documents", "mandatory"],
+    queryFn: async () =>
+      (await api.get<MandatoryChecklist>("/isms-documents/mandatory")).data,
   });
   const detail = useQuery({
     queryKey: ["isms-documents", selectedId],
@@ -140,13 +155,23 @@ export function IsmsDocumentsPage() {
     const filtered = (list.data ?? []).filter(
       (item) =>
         (!selectedCategory || item.category === selectedCategory) &&
+        (!statusFilter ||
+          (statusFilter === "REVIEW_OVERDUE"
+            ? item.approval.reviewOverdue
+            : item.status === statusFilter)) &&
         `${item.title} ${item.category} ${person(item.owner)}`
           .toLowerCase()
           .includes(search.toLowerCase()),
     );
 
-    return selectedCategory ? filtered : filtered.slice(0, 10);
-  }, [list.data, search, selectedCategory]);
+    return selectedCategory || showAll || search || statusFilter
+      ? filtered
+      : filtered.slice(0, 10);
+  }, [list.data, search, selectedCategory, showAll, statusFilter]);
+  const summary = useMemo(
+    () => summarizeDocuments(list.data ?? []),
+    [list.data],
+  );
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: ["isms-documents"] });
   };
@@ -300,25 +325,112 @@ export function IsmsDocumentsPage() {
               : "Les 10 derniers documents accessibles, toutes catégories confondues"}
           </Typography>
         </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddOutlined />}
-          onClick={openCreate}
-        >
-          Nouveau document
-        </Button>
+        <Stack direction="row" gap={1} flexWrap="wrap" alignItems="flex-start">
+          <ExportMenu
+            registers={[{ id: "isms-documents", label: "Documents SMSI" }]}
+          />
+          <Button
+            variant="contained"
+            startIcon={<AddOutlined />}
+            onClick={openCreate}
+          >
+            Nouveau document
+          </Button>
+        </Stack>
       </Stack>
+      <Stack direction="row" gap={1} flexWrap="wrap">
+        <Chip label={`${summary.total} document(s)`} />
+        <Chip color="success" label={`${summary.approved} approuvé(s)`} />
+        <Chip label={`${summary.inProgress} en cours`} />
+        <Chip
+          color={summary.reviewOverdue ? "error" : "default"}
+          label={`${summary.reviewOverdue} revue(s) en retard`}
+        />
+        <Chip
+          color={summary.reviewSoon ? "warning" : "default"}
+          label={`${summary.reviewSoon} revue(s) sous 30 jours`}
+        />
+      </Stack>
+      {mandatory.data && (
+        <Card variant="outlined">
+          <CardContent>
+            <Typography variant="h6">
+              Informations documentées exigées (ISO/IEC 27001)
+            </Typography>
+            <Typography variant="body2" color="text.secondary" mb={1.5}>
+              {mandatory.data.summary.approved} sur{" "}
+              {mandatory.data.summary.total} couverte(s) par un document
+              approuvé et à jour. Repère de pilotage : le contenu reste à
+              vérifier.
+            </Typography>
+            <Stack gap={1}>
+              {mandatory.data.items.map((item) => (
+                <Stack
+                  key={item.key}
+                  direction="row"
+                  gap={1}
+                  alignItems="center"
+                  flexWrap="wrap"
+                >
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={`§ ${item.clause}`}
+                  />
+                  <Typography sx={{ minWidth: 260, flex: 1 }}>
+                    {item.title[locale]}
+                  </Typography>
+                  <Chip
+                    size="small"
+                    color={mandatoryStateLabels[item.state].color}
+                    label={mandatoryStateLabels[item.state].label}
+                  />
+                  {item.documents.slice(0, 2).map((linked) => (
+                    <Button
+                      key={linked.id}
+                      size="small"
+                      onClick={() => {
+                        setSelectedId(linked.id);
+                        setTab(0);
+                      }}
+                    >
+                      {linked.title}
+                    </Button>
+                  ))}
+                </Stack>
+              ))}
+            </Stack>
+          </CardContent>
+        </Card>
+      )}
       {error && (
         <Alert severity="error" onClose={() => setError("")}>
           {error}
         </Alert>
       )}
-      <TextField
-        label="Rechercher"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        fullWidth
-      />
+      <Stack direction={{ xs: "column", sm: "row" }} gap={2}>
+        <TextField
+          label="Rechercher"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          fullWidth
+        />
+        <TextField
+          select
+          label="Statut"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+          sx={{ minWidth: 220 }}
+        >
+          <MenuItem value="">Tous les statuts</MenuItem>
+          {Object.entries(statusLabels).map(([value, label]) => (
+            <MenuItem key={value} value={value}>
+              {label}
+            </MenuItem>
+          ))}
+          <MenuItem value="REVIEW_OVERDUE">Revue en retard</MenuItem>
+        </TextField>
+      </Stack>
       {list.isError && (
         <Alert severity="error">Impossible de charger les documents.</Alert>
       )}
@@ -341,7 +453,13 @@ export function IsmsDocumentsPage() {
                     color="primary"
                     variant="outlined"
                   />
-                  <Chip size="small" label={document.status} />
+                  <Chip
+                    size="small"
+                    color={
+                      document.status === "APPROVED" ? "success" : "default"
+                    }
+                    label={statusLabels[document.status]}
+                  />
                   {document.approval.reviewOverdue && (
                     <Chip size="small" label="Revue en retard" color="error" />
                   )}
@@ -352,7 +470,7 @@ export function IsmsDocumentsPage() {
                         <LockOutlined />
                       ) : undefined
                     }
-                    label={document.classification}
+                    label={classificationLabels[document.classification]}
                   />
                 </Stack>
                 <Typography variant="body2" color="text.secondary" mt={2}>
@@ -393,6 +511,17 @@ export function IsmsDocumentsPage() {
             </Card>
           </Grid>
         ))}
+        {!selectedCategory &&
+          !showAll &&
+          !search &&
+          !statusFilter &&
+          (list.data?.length ?? 0) > 10 && (
+            <Grid size={12}>
+              <Button onClick={() => setShowAll(true)}>
+                {`Afficher les ${list.data?.length} documents`}
+              </Button>
+            </Grid>
+          )}
         {!list.isLoading && documents.length === 0 && (
           <Grid size={12}>
             <Alert severity="info">
@@ -458,8 +587,8 @@ export function IsmsDocumentsPage() {
             <Stack spacing={2}>
               <Stack direction="row" gap={1} flexWrap="wrap">
                 <Chip label={current.category} color="primary" />
-                <Chip label={current.status} />
-                <Chip label={current.classification} />
+                <Chip label={statusLabels[current.status]} />
+                <Chip label={classificationLabels[current.classification]} />
                 <Chip
                   label={
                     current.visibility === "RESTRICTED"
@@ -855,13 +984,15 @@ export function IsmsDocumentsPage() {
                       }
                     >
                       {[
-                        "DRAFT",
-                        "IN_REVIEW",
-                        ...(editing?.status === "APPROVED" ? ["APPROVED"] : []),
-                        ...(editing?.permissions.manage ? ["ARCHIVED"] : []),
+                        ...new Set([
+                          "DRAFT",
+                          "IN_REVIEW",
+                          ...(editing ? [editing.status] : []),
+                          ...(editing?.permissions.manage ? ["ARCHIVED"] : []),
+                        ]),
                       ].map((item) => (
                         <MenuItem key={item} value={item}>
-                          {item}
+                          {statusLabels[item as keyof typeof statusLabels]}
                         </MenuItem>
                       ))}
                     </Select>
@@ -879,10 +1010,10 @@ export function IsmsDocumentsPage() {
                         setForm({ ...form, classification: event.target.value })
                       }
                     >
-                      {["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"].map(
-                        (item) => (
+                      {Object.entries(classificationLabels).map(
+                        ([item, label]) => (
                           <MenuItem key={item} value={item}>
-                            {item}
+                            {label}
                           </MenuItem>
                         ),
                       )}

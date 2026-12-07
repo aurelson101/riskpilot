@@ -258,6 +258,81 @@ final class IsmsDocumentControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(422);
     }
 
+    /** @return array<string, mixed> */
+    private function createDocument(string $title, string $category = 'Politique'): array
+    {
+        $this->json('POST', '/api/isms-documents', ['title' => $title, 'category' => $category, 'content' => 'Contenu', 'ownerId' => $this->admin->getId()]);
+        self::assertResponseStatusCodeSame(201);
+
+        return $this->payload();
+    }
+
+    public function testMandatoryChecklistShowsApprovedInProgressAndMissingDocuments(): void
+    {
+        $this->authenticate($this->admin);
+        $policy = $this->createDocument('Politique de sécurité de l’information');
+        $this->json('POST', '/api/isms-documents/'.$policy['id'].'/approve', ['nextReviewAt' => (new \DateTimeImmutable('+1 year'))->format('Y-m-d')]);
+        self::assertResponseIsSuccessful();
+        $this->createDocument('Programme d’audit interne 2026', 'Rapport');
+
+        $this->client->request('GET', '/api/isms-documents/mandatory');
+        self::assertResponseIsSuccessful();
+        $checklist = $this->payload();
+        $states = array_column($checklist['items'], 'state', 'key');
+        self::assertSame('APPROVED', $states['POLICY']);
+        self::assertSame('IN_PROGRESS', $states['AUDIT']);
+        self::assertSame('MISSING', $states['SCOPE']);
+        self::assertSame(['total' => 12, 'approved' => 1, 'inProgress' => 1, 'reviewOverdue' => 0, 'missing' => 10], $checklist['summary']);
+        self::assertSame($policy['id'], $checklist['items'][1]['documents'][0]['id']);
+    }
+
+    public function testAnArchivedDocumentCannotBeApprovedDirectlyAndHugeContentIsRefused(): void
+    {
+        $this->authenticate($this->admin);
+        $document = $this->createDocument('Ancienne procédure', 'Procédure');
+        $this->json('PUT', '/api/isms-documents/'.$document['id'], ['title' => 'Ancienne procédure', 'category' => 'Procédure', 'status' => 'ARCHIVED', 'content' => 'Contenu']);
+        self::assertResponseIsSuccessful();
+        $this->json('POST', '/api/isms-documents/'.$document['id'].'/approve', ['nextReviewAt' => (new \DateTimeImmutable('+1 year'))->format('Y-m-d')]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('archivé', $this->payload()['message']);
+
+        $this->json('PUT', '/api/isms-documents/'.$document['id'], ['title' => 'Ancienne procédure', 'category' => 'Procédure', 'status' => 'DRAFT', 'content' => str_repeat('a', 2_000_001)]);
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testReviewReminderAlertsOwnersOncePerWeekAndTheRegisterExportsReadably(): void
+    {
+        $manager = self::getContainer()->get(EntityManagerInterface::class);
+        $late = new \App\Entity\IsmsDocument($this->admin->getOrganization(), $this->admin, 'Procédure de sauvegarde', 'Procédure', 'Contenu');
+        $late->initializeVersion($this->admin);
+        $late->approve($this->admin, new \DateTimeImmutable('-3 days'));
+        $fresh = new \App\Entity\IsmsDocument($this->admin->getOrganization(), $this->admin, 'Charte d’usage', 'Politique', 'Contenu');
+        $fresh->initializeVersion($this->admin);
+        $fresh->approve($this->admin, new \DateTimeImmutable('+200 days'));
+        $manager->persist($late);
+        $manager->persist($fresh);
+        $manager->flush();
+
+        $tester = new \Symfony\Component\Console\Tester\CommandTester((new \Symfony\Bundle\FrameworkBundle\Console\Application(self::$kernel))->find('app:isms:remind-reviews'));
+        $tester->execute([]);
+        self::assertStringContainsString('1 rappel(s)', $tester->getDisplay());
+        $tester->execute([]);
+        $notifications = $manager->getRepository(\App\Entity\Notification::class)->findAll();
+        self::assertCount(1, $notifications, 'Une seule relance par semaine et par document.');
+        self::assertStringContainsString('Procédure de sauvegarde', $notifications[0]->getMessage());
+
+        $this->authenticate($this->admin);
+        foreach (['csv', 'xlsx', 'pdf'] as $format) {
+            $this->client->request('GET', '/api/exports/registers/isms-documents.'.$format);
+            self::assertResponseIsSuccessful($format);
+        }
+        $this->client->request('GET', '/api/exports/registers/isms-documents.csv');
+        $csv = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('Procédure de sauvegarde', $csv);
+        self::assertStringContainsString('Approuvé', $csv);
+        self::assertStringNotContainsString('APPROVED', $csv);
+    }
+
     private function authenticate(User $user): void
     {
         $this->client->setServerParameter('HTTP_AUTHORIZATION', 'Bearer '.$this->tokens->create($user));

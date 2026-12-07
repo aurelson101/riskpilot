@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Application\CurrentUser;
 use App\Application\IsmsDocumentStorage;
+use App\Domain\Isms\MandatoryDocuments;
 use App\Entity\IsmsDocument;
 use App\Entity\IsmsDocumentAcl;
 use App\Entity\IsmsDocumentShare;
@@ -24,7 +25,7 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api/isms-documents')]
 final readonly class IsmsDocumentController
 {
-    public function __construct(private IsmsDocumentRepository $documents, private UserRepository $users, private CurrentUser $currentUser, private IsmsDocumentAccess $access, private IsmsDocumentStorage $storage, private EntityManagerInterface $entityManager, private string $appUrl)
+    public function __construct(private IsmsDocumentRepository $documents, private UserRepository $users, private CurrentUser $currentUser, private IsmsDocumentAccess $access, private IsmsDocumentStorage $storage, private EntityManagerInterface $entityManager, private string $appUrl, private MandatoryDocuments $mandatory)
     {
     }
 
@@ -43,6 +44,15 @@ final readonly class IsmsDocumentController
         $users = $this->users->findBy(['organization' => $actor->getOrganization(), 'status' => User::STATUS_ACTIVE], ['lastName' => 'ASC', 'firstName' => 'ASC']);
 
         return new JsonResponse(array_map($this->user(...), $users));
+    }
+
+    /** Informations documentées exigées par ISO/IEC 27001 : ce qui est approuvé, en cours, à revoir ou manquant. */
+    #[Route('/mandatory', methods: ['GET'])]
+    public function mandatory(): JsonResponse
+    {
+        $documents = array_map(static fn (IsmsDocument $document): array => ['id' => $document->getId(), 'title' => $document->getTitle(), 'category' => $document->getCategory(), 'status' => $document->getStatus(), 'reviewOverdue' => $document->isReviewOverdue()], $this->documents->findVisibleTo($this->currentUser->get()));
+
+        return new JsonResponse($this->mandatory->evaluate($documents));
     }
 
     #[Route('/{id<\d+>}', methods: ['GET'])]
@@ -239,6 +249,9 @@ final readonly class IsmsDocumentController
         if (null === $document || !$this->access->canManage($document, $actor)) {
             return $this->notFound();
         }
+        if ('ARCHIVED' === $document->getStatus()) {
+            return $this->invalid('Un document archivé ne peut pas être approuvé : repassez-le d’abord en brouillon.');
+        }
         if ('' === trim($document->getContent()) && !$document->hasFile()) {
             return $this->invalid('Un document vide ne peut pas être approuvé.');
         }
@@ -409,6 +422,9 @@ final readonly class IsmsDocumentController
             || '' === trim($input['title']) || mb_strlen($input['title']) > 200
             || '' === trim($input['category']) || mb_strlen($input['category']) > 80) {
             return $this->invalid('Un titre et une catégorie valides sont requis.');
+        }
+        if (is_string($input['content'] ?? null) && mb_strlen($input['content']) > 2_000_000) {
+            return $this->invalid('Le contenu du document est trop volumineux (2 000 000 caractères au plus).');
         }
         if (!in_array($input['status'] ?? 'DRAFT', IsmsDocument::STATUSES, true) || !in_array($input['classification'] ?? 'INTERNAL', IsmsDocument::CLASSIFICATIONS, true) || !in_array($input['visibility'] ?? IsmsDocument::VISIBILITY_ORGANIZATION, IsmsDocument::VISIBILITIES, true)) {
             return $this->invalid('Statut, classification ou visibilité invalide.');

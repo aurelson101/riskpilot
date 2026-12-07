@@ -2267,7 +2267,10 @@ const pairs: Array<[fr: string, en: string]> = [
   ["Aucun élément enregistré.", "No item recorded."],
   ["Critiques ·", "Critical ·"],
   ["action(s) affichée(s)", "action(s) displayed"],
-  ["Progression moyenne des actions affichées", "Average progress of displayed actions"],
+  [
+    "Progression moyenne des actions affichées",
+    "Average progress of displayed actions",
+  ],
   ["Informations complémentaires", "Additional information"],
   ["Parcours EBIOS RM", "EBIOS RM workflow"],
   ["À compléter avant validation :", "Complete before validation:"],
@@ -2791,6 +2794,19 @@ const pairs: Array<[fr: string, en: string]> = [
   ["PCA / PRA (RTO – RPO)", "BCP / DRP (RTO – RPO)"],
   ["Exercices PCA / PRA", "BCP / DRP exercises"],
   ["Systèmes d’IA", "AI systems"],
+  ["Documents SMSI", "ISMS documents"],
+  [
+    "Informations documentées exigées (ISO/IEC 27001)",
+    "Required documented information (ISO/IEC 27001)",
+  ],
+  [
+    "Repère de pilotage : le contenu reste à vérifier.",
+    "Management indicator: the content still has to be checked.",
+  ],
+  ["Tous les statuts", "All statuses"],
+  ["En revue", "In review"],
+  ["Approuvé", "Approved"],
+  ["Restreint", "Restricted"],
 ];
 
 export const frToEn = new Map(pairs);

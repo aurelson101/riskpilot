@@ -27,14 +27,14 @@ final readonly class AiGovernanceController
     private const MANDATORY_DOCUMENTS = [
         ['key' => 'SCOPE', 'clause' => '4.3', 'fr' => 'Périmètre du système de management', 'en' => 'Management system scope', 'keywords' => ['périmètre', 'perimetre', 'scope']],
         ['key' => 'POLICY', 'clause' => '5.2', 'fr' => 'Politique de sécurité de l’information / de l’IA', 'en' => 'Information security / AI policy', 'keywords' => ['politique', 'policy']],
-        ['key' => 'ROLES', 'clause' => '5.3', 'fr' => 'Rôles et responsabilités', 'en' => 'Roles and responsibilities', 'keywords' => ['rôles', 'roles', 'responsabilit', 'raci']],
+        ['key' => 'ROLES', 'clause' => '5.3', 'fr' => 'Rôles et responsabilités', 'en' => 'Roles and responsibilities', 'keywords' => ['rôles', 'roles', 'responsabilit', 'matrice raci']],
         ['key' => 'RISK_METHOD', 'clause' => '6.1.2', 'fr' => 'Méthode d’appréciation des risques', 'en' => 'Risk assessment method', 'keywords' => ['méthode', 'methode', 'method', 'appréciation', 'risk assessment']],
         ['key' => 'TREATMENT_PLAN', 'clause' => '6.1.3', 'fr' => 'Plan de traitement des risques et déclaration d’applicabilité', 'en' => 'Risk treatment plan and statement of applicability', 'keywords' => ['traitement', 'treatment', 'applicabilité', 'applicability', 'soa']],
         ['key' => 'OBJECTIVES', 'clause' => '6.2', 'fr' => 'Objectifs de sécurité de l’information', 'en' => 'Information security objectives', 'keywords' => ['objectif', 'objective']],
-        ['key' => 'AI_IMPACT', 'clause' => '6.1.4 (42001)', 'fr' => 'Processus d’évaluation d’impact des systèmes d’IA', 'en' => 'AI system impact assessment process', 'keywords' => ['impact', 'aia']],
+        ['key' => 'AI_IMPACT', 'clause' => '6.1.4 (42001)', 'fr' => 'Processus d’évaluation d’impact des systèmes d’IA', 'en' => 'AI system impact assessment process', 'keywords' => ['impact']],
         ['key' => 'AUDIT_PROGRAM', 'clause' => '9.2', 'fr' => 'Programme et rapports d’audit interne', 'en' => 'Internal audit programme and reports', 'keywords' => ['audit']],
         ['key' => 'REVIEW', 'clause' => '9.3', 'fr' => 'Comptes rendus de revue de direction', 'en' => 'Management review minutes', 'keywords' => ['revue de direction', 'management review', 'compte rendu']],
-        ['key' => 'NONCONFORMITY', 'clause' => '10.2', 'fr' => 'Non-conformités et actions correctives', 'en' => 'Nonconformities and corrective actions', 'keywords' => ['non-conformit', 'nonconformit', 'corrective', 'capa']],
+        ['key' => 'NONCONFORMITY', 'clause' => '10.2', 'fr' => 'Non-conformités et actions correctives', 'en' => 'Nonconformities and corrective actions', 'keywords' => ['non-conformit', 'nonconformit', 'corrective']],
     ];
 
     public function __construct(

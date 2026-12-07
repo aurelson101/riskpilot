@@ -57,7 +57,7 @@ final readonly class ExportController
     }
 
     /** Registres complets (actifs, mesures, PCA/PRA, exercices, incidents, tiers, systèmes d'IA) en CSV, Excel ou PDF. */
-    #[Route('/registers/{register<assets|controls|continuity|continuity-exercises|incidents|third-parties|ai-systems>}.{format<csv|xlsx|pdf>}', methods: ['GET'])]
+    #[Route('/registers/{register<assets|controls|continuity|continuity-exercises|incidents|third-parties|ai-systems|isms-documents>}.{format<csv|xlsx|pdf>}', methods: ['GET'])]
     public function register(string $register, string $format): Response
     {
         return $this->export($format, RegisterExportRows::TITLES[$register], $register, $this->registers->rows($register, $this->currentUser->get()));
