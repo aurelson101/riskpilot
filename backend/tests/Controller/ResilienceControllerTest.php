@@ -71,6 +71,73 @@ final class ResilienceControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(204);
     }
 
+    /** @return array<string, mixed> */
+    private function processInput(array $override = []): array
+    {
+        return [...['scopeId' => $this->scope->getId(), 'ownerId' => $this->manager->getId(), 'name' => 'Paie', 'criticality' => 'CRITICAL', 'mtpdHours' => 24, 'rtoHours' => 4, 'rpoHours' => 1, 'dependencies' => ['ERP'], 'businessImpact' => 'Salaires non versés', 'bcpProcedure' => 'Plan de continuité', 'drpProcedure' => 'Plan de reprise'], ...$override];
+    }
+
+    public function testExerciseRecordsAchievedObjectivesAndDrivesTheReadiness(): void
+    {
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes', $this->processInput());
+        self::assertResponseStatusCodeSame(201);
+        $process = $this->payload();
+        self::assertSame('ALERT', $process['readiness']['level']);
+        self::assertContains('NO_EXERCISE', array_column($process['readiness']['issues'], 'code'));
+
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes/'.$process['id'].'/exercises', ['date' => '2026-11-01', 'scenario' => 'Perte du site A', 'participants' => ['DSI'], 'result' => 'Bascule réussie', 'achievedRtoHours' => 9, 'achievedRpoHours' => 0]);
+        self::assertResponseIsSuccessful();
+        $after = $this->payload();
+        self::assertSame(9, $after['exercises'][0]['achievedRtoHours']);
+        self::assertFalse($after['readiness']['rtoMet']);
+        self::assertContains('RTO_NOT_MET', array_column($after['readiness']['issues'], 'code'));
+        self::assertSame('2027-11-01', $after['nextExerciseAt'], 'next exercise is rescheduled one year later');
+
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes/'.$process['id'].'/exercises', ['date' => '2026-11-20', 'scenario' => 'Perte du site B', 'participants' => ['DSI'], 'result' => 'Bascule en 3 h', 'achievedRtoHours' => 3, 'achievedRpoHours' => 1]);
+        self::assertResponseIsSuccessful();
+        $retest = $this->payload();
+        self::assertTrue($retest['readiness']['rtoMet']);
+        self::assertSame('OK', $retest['readiness']['level']);
+        self::assertSame('2027-11-01', $retest['nextExerciseAt'], 'an already later planned date is kept');
+    }
+
+    public function testMalformedInputIsRejectedWithA422NeverA500(): void
+    {
+        foreach ([
+            ['nextExerciseAt' => 'pas une date'],
+            ['nextExerciseAt' => '2026-02-31'],
+            ['rtoHours' => 'abc'],
+            ['rtoHours' => -1],
+            ['rtoHours' => 4.5],
+            ['rpoHours' => []],
+            ['mtpdHours' => 999999],
+        ] as $override) {
+            $this->client->jsonRequest('POST', '/api/resilience/continuity-processes', $this->processInput($override));
+            self::assertResponseStatusCodeSame(422, json_encode($override, JSON_THROW_ON_ERROR));
+        }
+        $this->client->jsonRequest('POST', '/api/resilience/continuity-processes', $this->processInput(['rtoHours' => '6']));
+        self::assertResponseStatusCodeSame(201);
+        $process = $this->payload();
+        foreach ([
+            ['date' => 'hier', 'scenario' => 'S', 'participants' => ['DSI'], 'result' => 'R'],
+            ['date' => '2999-01-01', 'scenario' => 'S', 'participants' => ['DSI'], 'result' => 'R'],
+            ['date' => '2026-11-01', 'scenario' => 'S', 'participants' => ['DSI'], 'result' => 'R', 'achievedRtoHours' => -2],
+            ['date' => '2026-11-01', 'scenario' => 'S', 'participants' => ['DSI'], 'result' => 'R', 'achievedRpoHours' => 'long'],
+        ] as $exercise) {
+            $this->client->jsonRequest('POST', '/api/resilience/continuity-processes/'.$process['id'].'/exercises', $exercise);
+            self::assertResponseStatusCodeSame(422, json_encode($exercise, JSON_THROW_ON_ERROR));
+        }
+    }
+
+    public function testAMalformedDateAnywhereInTheApiIsA422NotA500(): void
+    {
+        $this->client->jsonRequest('POST', '/api/resilience/incidents', ['ownerId' => $this->manager->getId(), 'title' => 'Indisponibilité', 'description' => 'Service arrêté', 'severity' => 'CRITICAL', 'detectedAt' => 'pas-une-date']);
+        self::assertResponseStatusCodeSame(422);
+        $payload = $this->payload();
+        self::assertSame('INVALID_DATE', $payload['code']);
+        self::assertArrayNotHasKey('trace', $payload);
+    }
+
     /** @return array<mixed> */
     private function payload(): array
     {

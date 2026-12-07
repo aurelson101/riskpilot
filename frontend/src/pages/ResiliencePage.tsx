@@ -32,6 +32,13 @@ import { useAuth } from "../auth/useAuth";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
 import { useConfirmation } from "../components/confirmation-context";
 import type { Scope, User } from "../api/types";
+import {
+  issueLabels,
+  levelLabels,
+  optionalHours,
+  summarizeContinuity,
+  type ContinuityReadiness,
+} from "./continuity";
 
 type TimelineEvent = { at: string; event: string; actor: string };
 type Incident = {
@@ -65,6 +72,8 @@ type Exercise = {
   result: string;
   gaps: string[];
   improvements: string[];
+  achievedRtoHours?: number | null;
+  achievedRpoHours?: number | null;
 };
 type Process = {
   id: number;
@@ -81,6 +90,7 @@ type Process = {
   drpProcedure: string | null;
   nextExerciseAt: string | null;
   exercises: Exercise[];
+  readiness: ContinuityReadiness;
 };
 type DialogKind = "incident" | "process" | "timeline" | "exercise" | null;
 const severities = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
@@ -176,6 +186,8 @@ export function ResiliencePage() {
     result: "",
     gaps: "",
     improvements: "",
+    achievedRtoHours: "",
+    achievedRpoHours: "",
   });
 
   const refresh = async () => {
@@ -239,6 +251,8 @@ export function ResiliencePage() {
             participants: split(exercise.participants),
             gaps: split(exercise.gaps),
             improvements: split(exercise.improvements),
+            achievedRtoHours: optionalHours(exercise.achievedRtoHours),
+            achievedRpoHours: optionalHours(exercise.achievedRpoHours),
           },
         );
       throw new Error("Action invalide");
@@ -497,6 +511,9 @@ export function ResiliencePage() {
           <Typography variant="h6" fontWeight={750}>
             BIA et continuité
           </Typography>
+          {processes.data && processes.data.length > 0 && (
+            <ContinuitySummary processes={processes.data} />
+          )}
           {processes.data?.length === 0 && (
             <Alert severity="info">Aucun processus métier analysé.</Alert>
           )}
@@ -506,7 +523,20 @@ export function ResiliencePage() {
                 <Stack spacing={1}>
                   <Stack direction="row" justifyContent="space-between">
                     <Typography fontWeight={700}>{item.name}</Typography>
-                    <Chip size="small" label={item.criticality} />
+                    <Stack direction="row" gap={0.5}>
+                      <Chip
+                        size="small"
+                        color={
+                          item.readiness.level === "OK"
+                            ? "success"
+                            : item.readiness.level === "ALERT"
+                              ? "error"
+                              : "warning"
+                        }
+                        label={levelLabels[item.readiness.level]}
+                      />
+                      <Chip size="small" label={item.criticality} />
+                    </Stack>
                   </Stack>
                   <Typography variant="body2">
                     {item.scope.name} · {item.owner.name}
@@ -515,6 +545,33 @@ export function ResiliencePage() {
                     MTPD {item.mtpdHours}h · RTO {item.rtoHours}h · RPO{" "}
                     {item.rpoHours}h
                   </Typography>
+                  {item.readiness.lastExerciseAt && (
+                    <Typography variant="body2">
+                      Dernier exercice {item.readiness.lastExerciseAt} · RTO
+                      atteint{" "}
+                      {item.readiness.lastAchievedRtoHours === null
+                        ? "non mesuré"
+                        : `${item.readiness.lastAchievedRtoHours}h`}{" "}
+                      (objectif {item.rtoHours}h) · RPO atteint{" "}
+                      {item.readiness.lastAchievedRpoHours === null
+                        ? "non mesuré"
+                        : `${item.readiness.lastAchievedRpoHours}h`}{" "}
+                      (objectif {item.rpoHours}h)
+                    </Typography>
+                  )}
+                  {item.readiness.issues.length > 0 && (
+                    <Stack direction="row" gap={0.5} flexWrap="wrap">
+                      {item.readiness.issues.map((issue) => (
+                        <Chip
+                          key={issue.code}
+                          size="small"
+                          variant="outlined"
+                          color={issue.severity === "HIGH" ? "error" : "warning"}
+                          label={issueLabels[issue.code] ?? issue.code}
+                        />
+                      ))}
+                    </Stack>
+                  )}
                   <Typography variant="caption" color="text.secondary">
                     {item.dependencies.join(", ") || "Aucune dépendance"} ·{" "}
                     {item.exercises.length} exercice(s) · prochain :{" "}
@@ -543,6 +600,8 @@ export function ResiliencePage() {
                         result: "",
                         gaps: "",
                         improvements: "",
+                        achievedRtoHours: "",
+                        achievedRpoHours: "",
                       });
                       setKind("exercise");
                     }}
@@ -1031,6 +1090,36 @@ export function ResiliencePage() {
                     setExercise({ ...exercise, result: e.target.value })
                   }
                 />
+                <Stack direction="row" gap={2}>
+                  <TextField
+                    fullWidth
+                    type="number"
+                    label="RTO atteint (heures)"
+                    helperText={`Objectif : ${selectedProcess?.rtoHours ?? "—"} h`}
+                    slotProps={{ htmlInput: { min: 0, step: 1 } }}
+                    value={exercise.achievedRtoHours}
+                    onChange={(e) =>
+                      setExercise({
+                        ...exercise,
+                        achievedRtoHours: e.target.value,
+                      })
+                    }
+                  />
+                  <TextField
+                    fullWidth
+                    type="number"
+                    label="RPO atteint (heures)"
+                    helperText={`Objectif : ${selectedProcess?.rpoHours ?? "—"} h`}
+                    slotProps={{ htmlInput: { min: 0, step: 1 } }}
+                    value={exercise.achievedRpoHours}
+                    onChange={(e) =>
+                      setExercise({
+                        ...exercise,
+                        achievedRpoHours: e.target.value,
+                      })
+                    }
+                  />
+                </Stack>
                 <TextField
                   label="Écarts (virgules)"
                   value={exercise.gaps}
@@ -1056,6 +1145,35 @@ export function ResiliencePage() {
           </Button>
         </DialogActions>
       </Dialog>
+    </Stack>
+  );
+}
+
+function ContinuitySummary({ processes }: { processes: Process[] }) {
+  const summary = summarizeContinuity(processes);
+  const tiles: Array<[string, number, boolean]> = [
+    ["Processus analysés", summary.total, false],
+    ["En alerte", summary.alerts, summary.alerts > 0],
+    ["Sans PCA ou PRA", summary.withoutPlan, summary.withoutPlan > 0],
+    ["Exercices en retard", summary.overdue, summary.overdue > 0],
+    ["RTO non tenus", summary.rtoNotMet, summary.rtoNotMet > 0],
+    ["RPO non tenus", summary.rpoNotMet, summary.rpoNotMet > 0],
+  ];
+  return (
+    <Stack direction="row" gap={1} flexWrap="wrap">
+      {tiles.map(([label, value, problem]) => (
+        <Chip
+          key={label}
+          variant="outlined"
+          color={problem ? "error" : "default"}
+          label={
+            <>
+              <span>{label}</span>
+              {` : ${value}`}
+            </>
+          }
+        />
+      ))}
     </Stack>
   );
 }

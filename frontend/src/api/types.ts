@@ -201,17 +201,6 @@ export interface Indicator {
   createdAt: string;
 }
 
-export interface IndicatorValue {
-  id: number;
-  value: string;
-  measuredAt: string;
-  period: string | null;
-  comment: string | null;
-  evidence: string | null;
-  source: string | null;
-  idempotencyKey: string;
-  version: number;
-}
 
 export interface Framework {
   id: number;

@@ -12,6 +12,7 @@ use App\Repository\ActionPlanRepository;
 use App\Repository\AssetRepository;
 use App\Repository\ContinuityProcessRepository;
 use App\Repository\RiskScenarioRepository;
+use App\Domain\Resilience\ContinuityReadiness;
 use App\Repository\ScopeRepository;
 use App\Repository\SecurityIncidentRepository;
 use App\Repository\ThirdPartyRepository;
@@ -24,7 +25,7 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api/resilience')]
 final readonly class ResilienceController
 {
-    public function __construct(private SecurityIncidentRepository $incidents, private ContinuityProcessRepository $processes, private UserRepository $users, private ScopeRepository $scopes, private AssetRepository $assets, private ThirdPartyRepository $thirdParties, private RiskScenarioRepository $risks, private ActionPlanRepository $actions, private CurrentUser $currentUser, private EntityManagerInterface $entityManager)
+    public function __construct(private SecurityIncidentRepository $incidents, private ContinuityProcessRepository $processes, private UserRepository $users, private ScopeRepository $scopes, private AssetRepository $assets, private ThirdPartyRepository $thirdParties, private RiskScenarioRepository $risks, private ActionPlanRepository $actions, private CurrentUser $currentUser, private EntityManagerInterface $entityManager, private ContinuityReadiness $readiness)
     {
     }
 
@@ -133,8 +134,8 @@ final readonly class ResilienceController
         if (null === $scope || null === $owner) {
             return $this->invalid('Périmètre ou responsable invalide.');
         } try {
-            $process = new ContinuityProcess($actor->getOrganization(), $scope, $owner, (string) ($data['name'] ?? ''), (string) ($data['criticality'] ?? ''), (int) ($data['mtpdHours'] ?? 0), (int) ($data['rtoHours'] ?? 0), (int) ($data['rpoHours'] ?? 0), $this->strings((array) ($data['dependencies'] ?? [])), (string) ($data['businessImpact'] ?? ''));
-            $process->setPlans(isset($data['bcpProcedure']) ? (string) $data['bcpProcedure'] : null, isset($data['drpProcedure']) ? (string) $data['drpProcedure'] : null, empty($data['nextExerciseAt']) ? null : new \DateTimeImmutable((string) $data['nextExerciseAt']));
+            $process = new ContinuityProcess($actor->getOrganization(), $scope, $owner, (string) ($data['name'] ?? ''), (string) ($data['criticality'] ?? ''), $this->hours($data['mtpdHours'] ?? 0), $this->hours($data['rtoHours'] ?? 0), $this->hours($data['rpoHours'] ?? 0), $this->strings((array) ($data['dependencies'] ?? [])), (string) ($data['businessImpact'] ?? ''));
+            $process->setPlans(isset($data['bcpProcedure']) ? (string) $data['bcpProcedure'] : null, isset($data['drpProcedure']) ? (string) $data['drpProcedure'] : null, $this->date($data['nextExerciseAt'] ?? null));
             $this->entityManager->persist($process);
             $this->entityManager->flush();
         } catch (\InvalidArgumentException $exception) {
@@ -159,8 +160,8 @@ final readonly class ResilienceController
             return $this->invalid('Périmètre ou responsable invalide.');
         }
         try {
-            $process->update($scope, $owner, (string) ($data['name'] ?? $process->getName()), (string) ($data['criticality'] ?? $process->getCriticality()), (int) ($data['mtpdHours'] ?? $process->getMtpdHours()), (int) ($data['rtoHours'] ?? $process->getRtoHours()), (int) ($data['rpoHours'] ?? $process->getRpoHours()), $this->strings((array) ($data['dependencies'] ?? $process->getDependencies())), (string) ($data['businessImpact'] ?? $process->getBusinessImpact()));
-            $process->setPlans(isset($data['bcpProcedure']) ? (string) $data['bcpProcedure'] : $process->getBcpProcedure(), isset($data['drpProcedure']) ? (string) $data['drpProcedure'] : $process->getDrpProcedure(), array_key_exists('nextExerciseAt', $data) ? (empty($data['nextExerciseAt']) ? null : new \DateTimeImmutable((string) $data['nextExerciseAt'])) : $process->getNextExerciseAt());
+            $process->update($scope, $owner, (string) ($data['name'] ?? $process->getName()), (string) ($data['criticality'] ?? $process->getCriticality()), $this->hours($data['mtpdHours'] ?? $process->getMtpdHours()), $this->hours($data['rtoHours'] ?? $process->getRtoHours()), $this->hours($data['rpoHours'] ?? $process->getRpoHours()), $this->strings((array) ($data['dependencies'] ?? $process->getDependencies())), (string) ($data['businessImpact'] ?? $process->getBusinessImpact()));
+            $process->setPlans(isset($data['bcpProcedure']) ? (string) $data['bcpProcedure'] : $process->getBcpProcedure(), isset($data['drpProcedure']) ? (string) $data['drpProcedure'] : $process->getDrpProcedure(), array_key_exists('nextExerciseAt', $data) ? ($this->date($data['nextExerciseAt'] ?? null)) : $process->getNextExerciseAt());
             $this->entityManager->flush();
         } catch (\InvalidArgumentException $exception) {
             return $this->invalid($exception->getMessage());
@@ -190,7 +191,11 @@ final readonly class ResilienceController
             return null === $process ? $this->notFound() : $this->forbidden();
         } $data = $request->toArray();
         try {
-            $process->recordExercise(new \DateTimeImmutable((string) ($data['date'] ?? 'now')), (string) ($data['scenario'] ?? ''), $this->strings((array) ($data['participants'] ?? [])), (string) ($data['result'] ?? ''), $this->strings((array) ($data['gaps'] ?? [])), $this->strings((array) ($data['improvements'] ?? [])));
+            $exerciseDate = $this->date($data['date'] ?? null) ?? new \DateTimeImmutable('today');
+            if ($exerciseDate > new \DateTimeImmutable('today')) {
+                throw new \InvalidArgumentException('La date d’un exercice ne peut pas être dans le futur.');
+            }
+            $process->recordExercise($exerciseDate, (string) ($data['scenario'] ?? ''), $this->strings((array) ($data['participants'] ?? [])), (string) ($data['result'] ?? ''), $this->strings((array) ($data['gaps'] ?? [])), $this->strings((array) ($data['improvements'] ?? [])), $this->optionalHours($data['achievedRtoHours'] ?? null), $this->optionalHours($data['achievedRpoHours'] ?? null));
             $this->entityManager->flush();
         } catch (\InvalidArgumentException $exception) {
             return $this->invalid($exception->getMessage());
@@ -229,7 +234,41 @@ final readonly class ResilienceController
     /** @return array<string, mixed> */
     private function processResponse(ContinuityProcess $item): array
     {
-        return ['id' => $item->getId(), 'name' => $item->getName(), 'criticality' => $item->getCriticality(), 'scope' => ['id' => $item->getScope()->getId(), 'name' => $item->getScope()->getName()], 'owner' => $this->user($item->getOwner()), 'mtpdHours' => $item->getMtpdHours(), 'rtoHours' => $item->getRtoHours(), 'rpoHours' => $item->getRpoHours(), 'dependencies' => $item->getDependencies(), 'businessImpact' => $item->getBusinessImpact(), 'bcpProcedure' => $item->getBcpProcedure(), 'drpProcedure' => $item->getDrpProcedure(), 'nextExerciseAt' => $item->getNextExerciseAt()?->format('Y-m-d'), 'exercises' => $item->getExercises()];
+        return ['id' => $item->getId(), 'name' => $item->getName(), 'criticality' => $item->getCriticality(), 'scope' => ['id' => $item->getScope()->getId(), 'name' => $item->getScope()->getName()], 'owner' => $this->user($item->getOwner()), 'mtpdHours' => $item->getMtpdHours(), 'rtoHours' => $item->getRtoHours(), 'rpoHours' => $item->getRpoHours(), 'dependencies' => $item->getDependencies(), 'businessImpact' => $item->getBusinessImpact(), 'bcpProcedure' => $item->getBcpProcedure(), 'drpProcedure' => $item->getDrpProcedure(), 'nextExerciseAt' => $item->getNextExerciseAt()?->format('Y-m-d'), 'exercises' => $item->getExercises(), 'readiness' => $this->readiness->evaluate($item->getCriticality(), $item->getRtoHours(), $item->getRpoHours(), null !== $item->getBcpProcedure(), null !== $item->getDrpProcedure(), $item->getNextExerciseAt(), $item->getExercises(), new \DateTimeImmutable('today'))];
+    }
+
+    /** Durée en heures : entier positif ou nul, au plus dix ans ; toute autre valeur est refusée (jamais convertie en silence). */
+    private function hours(mixed $value): int
+    {
+        if (is_string($value) && 1 === preg_match('/^\d{1,6}$/D', $value)) {
+            $value = (int) $value;
+        }
+        if (!is_int($value) || $value < 0 || $value > 87600) {
+            throw new \InvalidArgumentException('Les durées (MTPD, RTO, RPO) doivent être des nombres entiers d’heures, de 0 à 87 600.');
+        }
+
+        return $value;
+    }
+
+    private function optionalHours(mixed $value): ?int
+    {
+        return null === $value || '' === $value ? null : $this->hours($value);
+    }
+
+    private function date(mixed $value): ?\DateTimeImmutable
+    {
+        if (null === $value || '' === $value) {
+            return null;
+        }
+        if (!is_string($value) || 1 !== preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
+            throw new \InvalidArgumentException('Date invalide : utilisez le format AAAA-MM-JJ.');
+        }
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        if (false === $date || $date->format('Y-m-d') !== $value) {
+            throw new \InvalidArgumentException('Date invalide : utilisez le format AAAA-MM-JJ.');
+        }
+
+        return $date;
     }
 
     /**

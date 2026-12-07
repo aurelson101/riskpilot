@@ -23,7 +23,7 @@ class ContinuityProcess
     #[ORM\Column(type: 'text')] private string $businessImpact;
     #[ORM\Column(type: 'text', nullable: true)] private ?string $bcpProcedure = null;
     #[ORM\Column(type: 'text', nullable: true)] private ?string $drpProcedure = null;
-    /** @var list<array{date: string, scenario: string, participants: list<string>, result: string, gaps: list<string>, improvements: list<string>}> */ #[ORM\Column(type: 'json')] private array $exercises = [];
+    /** @var list<array{date: string, scenario: string, participants: list<string>, result: string, gaps: list<string>, improvements: list<string>, achievedRtoHours?: ?int, achievedRpoHours?: ?int}> */ #[ORM\Column(type: 'json')] private array $exercises = [];
     #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $nextExerciseAt = null;
     #[ORM\Column] private \DateTimeImmutable $updatedAt;
     /** @param list<string> $dependencies */
@@ -115,7 +115,7 @@ class ContinuityProcess
         return $this->nextExerciseAt;
     }
 
-    /** @return list<array{date: string, scenario: string, participants: list<string>, result: string, gaps: list<string>, improvements: list<string>}> */
+    /** @return list<array{date: string, scenario: string, participants: list<string>, result: string, gaps: list<string>, improvements: list<string>, achievedRtoHours?: ?int, achievedRpoHours?: ?int}> */
     public function getExercises(): array
     {
         return $this->exercises;
@@ -148,15 +148,23 @@ class ContinuityProcess
     }
 
     /**
+     * Enregistre un exercice. Le RTO et le RPO réellement atteints (en heures) sont facultatifs mais permettent de vérifier
+     * que les objectifs du BIA sont tenus. Si aucun prochain exercice n'est planifié à une date ultérieure, il est replanifié
+     * un an après celui-ci.
+     *
      * @param list<string> $participants
      * @param list<string> $gaps
      * @param list<string> $improvements
      */
-    public function recordExercise(\DateTimeImmutable $date, string $scenario, array $participants, string $result, array $gaps, array $improvements): void
+    public function recordExercise(\DateTimeImmutable $date, string $scenario, array $participants, string $result, array $gaps, array $improvements, ?int $achievedRtoHours = null, ?int $achievedRpoHours = null): void
     {
-        if ('' === trim($scenario) || [] === $participants || '' === trim($result)) {
+        if ('' === trim($scenario) || [] === $participants || '' === trim($result) || (null !== $achievedRtoHours && $achievedRtoHours < 0) || (null !== $achievedRpoHours && $achievedRpoHours < 0)) {
             throw new \InvalidArgumentException('Exercice de continuité invalide.');
-        } $this->exercises[] = ['date' => $date->format('Y-m-d'), 'scenario' => trim($scenario), 'participants' => $participants, 'result' => trim($result), 'gaps' => $gaps, 'improvements' => $improvements];
+        }
+        $this->exercises[] = ['date' => $date->format('Y-m-d'), 'scenario' => trim($scenario), 'participants' => $participants, 'result' => trim($result), 'gaps' => $gaps, 'improvements' => $improvements, 'achievedRtoHours' => $achievedRtoHours, 'achievedRpoHours' => $achievedRpoHours];
+        if (null === $this->nextExerciseAt || $this->nextExerciseAt->format('Y-m-d') <= $date->format('Y-m-d')) {
+            $this->nextExerciseAt = $date->setTime(0, 0)->modify('+1 year');
+        }
         $this->updatedAt = new \DateTimeImmutable();
     }
 }
