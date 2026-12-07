@@ -55,16 +55,44 @@ final class OnboardingControllerTest extends WebTestCase
         $this->as($this->admin);
         $fresh = $this->onboarding();
         self::assertSame(0, $fresh['done']);
-        self::assertSame(10, $fresh['total']);
-        self::assertSame('TEAM', $fresh['next'], 'L’administrateur initial est seul : inviter l’équipe vient en premier.');
+        self::assertSame(12, $fresh['total'], 'Dix étapes SMSI et deux étapes de configuration obligatoires ; SSO et IA sont facultatives.');
+        self::assertSame('MFA', $fresh['next'], 'La sécurité du compte administrateur vient en premier.');
+        self::assertSame(['SETUP', 'SETUP', 'SETUP', 'SETUP', 'ISMS'], array_slice(array_column($fresh['steps'], 'group'), 0, 5));
 
         $this->manager->persist(new User('colleague@example.test', 'Bob', 'Collègue', $this->organization, [User::ROLE_RISK_MANAGER]));
         $this->manager->persist(new Scope('Production', 'DEPARTMENT', $this->organization));
         $this->manager->flush();
         $progress = $this->onboarding();
         self::assertSame(2, $progress['done']);
-        self::assertSame('ASSETS', $progress['next']);
-        self::assertSame(['TEAM' => true, 'SCOPE' => true, 'ASSETS' => false], array_slice(array_column($progress['steps'], 'done', 'key'), 0, 3));
+        self::assertSame('MFA', $progress['next']);
+        $done = array_column($progress['steps'], 'done', 'key');
+        self::assertTrue($done['TEAM']);
+        self::assertTrue($done['SCOPE']);
+        self::assertFalse($done['ASSETS']);
+    }
+
+    public function testPlatformSetupStepsFollowTheRealConfiguration(): void
+    {
+        $this->as($this->admin);
+        $steps = array_column($this->onboarding()['steps'], null, 'key');
+        self::assertFalse($steps['EMAIL']['done']);
+        self::assertTrue($steps['SSO']['optional']);
+        self::assertTrue($steps['AI']['optional']);
+        self::assertFalse($steps['MFA']['optional']);
+
+        $this->admin->enableMfa('JBSWY3DPEHPK3PXP', ['code-1']);
+        $email = new \App\Entity\EmailSettings($this->organization);
+        $email->configure('SMTP2GO', 'mail.smtp2go.com', 587, 'tls', 'user', 'noreply@example.test', 'RiskPilot', null, true);
+        $this->manager->persist($email);
+        $this->manager->flush();
+
+        $result = $this->onboarding();
+        $done = array_column($result['steps'], 'done', 'key');
+        self::assertTrue($done['MFA']);
+        self::assertTrue($done['EMAIL']);
+        self::assertFalse($done['SSO']);
+        self::assertSame(2, $result['done'], 'Seules les étapes obligatoires comptent dans la progression.');
+        self::assertSame('TEAM', $result['next']);
     }
 
     public function testNonAdministratorsDoNotSeeTheTeamStepAndOtherOrganizationsDataIsIgnored(): void
@@ -79,6 +107,7 @@ final class OnboardingControllerTest extends WebTestCase
         $this->as($viewer);
         $result = $this->onboarding();
         self::assertNotContains('TEAM', array_column($result['steps'], 'key'));
+        self::assertNotContains('MFA', array_column($result['steps'], 'key'), 'La configuration de la plateforme est réservée aux administrateurs.');
         self::assertSame(9, $result['total']);
         self::assertSame('SCOPE', $result['next'], 'Le périmètre d’une autre organisation ne compte pas.');
     }

@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
   Collapse,
   LinearProgress,
   Stack,
@@ -19,6 +20,10 @@ import { api } from "../api/client";
 
 export type OnboardingStep = {
   key: string;
+  /** SETUP : configuration de la plateforme (administrateurs) ; ISMS : mise en place du système de management. */
+  group: "SETUP" | "ISMS";
+  /** Une étape facultative ne compte pas dans la progression. */
+  optional: boolean;
   title: string;
   hint: string;
   path: string;
@@ -34,6 +39,11 @@ export type Onboarding = {
 };
 
 const HIDDEN_KEY = "riskpilot.onboarding.hidden";
+
+const groups: Array<{ key: OnboardingStep["group"]; label: string }> = [
+  { key: "SETUP", label: "Configuration de la plateforme" },
+  { key: "ISMS", label: "Mise en place du SMSI" },
+];
 
 /**
  * Parcours de mise en route : les étapes dans l'ordre conseillé, ce qui est fait, et un bouton vers la prochaine.
@@ -92,41 +102,59 @@ export function OnboardingPanel() {
           sx={{ my: 1.5, height: 8, borderRadius: 4 }}
         />
         <Collapse in={!hidden}>
-          <Stack gap={1}>
-            {data.steps.map((step) => (
-              <Stack
-                key={step.key}
-                direction="row"
-                gap={1.5}
-                alignItems="center"
-                sx={{ opacity: step.done ? 0.65 : 1 }}
-              >
-                {step.done ? (
-                  <CheckCircleOutline color="success" />
-                ) : (
-                  <RadioButtonUnchecked color="disabled" />
-                )}
-                <div style={{ flex: 1 }}>
-                  <Typography fontWeight={step.done ? 400 : 700}>
-                    {step.title}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {step.hint}
-                  </Typography>
-                </div>
-                {!step.done && (
-                  <Button
-                    component={Link}
-                    to={step.path}
-                    size="small"
-                    endIcon={<ChevronRight />}
+          {groups.map((group) => {
+            const steps = data.steps.filter((step) => step.group === group.key);
+            if (steps.length === 0) return null;
+            return (
+              <Stack key={group.key} gap={1} sx={{ mb: 1.5 }}>
+                <Typography variant="overline" color="text.secondary">
+                  {group.label}
+                </Typography>
+                {steps.map((step) => (
+                  <Stack
+                    key={step.key}
+                    direction="row"
+                    gap={1.5}
+                    alignItems="center"
+                    sx={{ opacity: step.done ? 0.65 : 1 }}
                   >
-                    Ouvrir
-                  </Button>
-                )}
+                    {step.done ? (
+                      <CheckCircleOutline color="success" />
+                    ) : (
+                      <RadioButtonUnchecked color="disabled" />
+                    )}
+                    <div style={{ flex: 1 }}>
+                      <Stack direction="row" gap={1} alignItems="center">
+                        <Typography fontWeight={step.done ? 400 : 700}>
+                          {step.title}
+                        </Typography>
+                        {step.optional && (
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            label="Facultatif"
+                          />
+                        )}
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">
+                        {step.hint}
+                      </Typography>
+                    </div>
+                    {!step.done && (
+                      <Button
+                        component={Link}
+                        to={step.path}
+                        size="small"
+                        endIcon={<ChevronRight />}
+                      >
+                        Ouvrir
+                      </Button>
+                    )}
+                  </Stack>
+                ))}
               </Stack>
-            ))}
-          </Stack>
+            );
+          })}
         </Collapse>
       </CardContent>
     </Card>

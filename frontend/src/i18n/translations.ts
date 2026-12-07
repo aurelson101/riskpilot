@@ -2846,6 +2846,9 @@ const pairs: Array<[fr: string, en: string]> = [
   ],
   ["Évaluation du fournisseur en retard", "Supplier assessment overdue"],
   ["Fournisseur en cours de sortie", "Supplier being exited"],
+  ["Configuration de la plateforme", "Platform setup"],
+  ["Mise en place du SMSI", "ISMS setup"],
+  ["Facultatif", "Optional"],
 ];
 
 export const frToEn = new Map(pairs);

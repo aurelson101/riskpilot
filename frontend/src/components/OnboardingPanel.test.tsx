@@ -9,8 +9,15 @@ vi.mock("../api/client", () => ({
   api: { get: (...args: unknown[]) => get(...args) },
 }));
 
-const step = (key: string, done: boolean) => ({
+const step = (
+  key: string,
+  done: boolean,
+  group: "SETUP" | "ISMS" = "ISMS",
+  optional = false,
+) => ({
   key,
+  group,
+  optional,
   title: `Étape ${key}`,
   hint: `Conseil ${key}`,
   path: `/${key.toLowerCase()}`,
@@ -65,5 +72,27 @@ describe("OnboardingPanel", () => {
     });
     await vi.waitFor(() => expect(get).toHaveBeenCalled());
     expect(screen.queryByText("Mise en route")).not.toBeInTheDocument();
+  });
+
+  it("groups platform setup apart and flags optional steps", async () => {
+    renderPanel({
+      steps: [
+        step("EMAIL", false, "SETUP"),
+        step("SSO", false, "SETUP", true),
+        step("SCOPE", false),
+      ],
+      done: 0,
+      total: 2,
+      next: "EMAIL",
+    });
+    expect(
+      await screen.findByText("Configuration de la plateforme"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Mise en place du SMSI")).toBeInTheDocument();
+    expect(screen.getAllByText("Facultatif")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Continuer" })).toHaveAttribute(
+      "href",
+      "/email",
+    );
   });
 });
