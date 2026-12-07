@@ -318,9 +318,7 @@ function NavItem({
   const [targetPath, targetSearch = ""] = path.split("?");
   const selected =
     pathname === targetPath &&
-    (targetSearch
-      ? search === `?${targetSearch}`
-      : pathname !== "/isms-documents" || !search);
+    (targetSearch ? search === `?${targetSearch}` : true);
   const button = (
     <ListItemButton
       selected={selected}

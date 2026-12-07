@@ -74,3 +74,148 @@ export function summarizeDocuments(
     reviewSoon: active.filter(soon).length,
   };
 }
+
+export type DocumentFilters = {
+  query: string;
+  category: string | null;
+  status: string;
+  classification: string;
+  mine: boolean;
+  reviewDue: boolean;
+  withFile: boolean;
+};
+
+export const emptyFilters: DocumentFilters = {
+  query: "",
+  category: null,
+  status: "",
+  classification: "",
+  mine: false,
+  reviewDue: false,
+  withFile: false,
+};
+
+export type SortKey =
+  "updatedAt" | "title" | "category" | "status" | "nextReviewAt";
+export type SortDirection = "asc" | "desc";
+
+type Browsable = Pick<
+  IsmsDocument,
+  | "title"
+  | "category"
+  | "status"
+  | "classification"
+  | "excerpt"
+  | "owner"
+  | "approval"
+  | "file"
+  | "updatedAt"
+>;
+
+/** Un document approuvé est « à revoir » quand sa revue est en retard ou tombe dans les 30 jours. */
+export function isReviewDue(item: Browsable, now: Date = new Date()): boolean {
+  if (item.status !== "APPROVED") return false;
+  if (item.approval.reviewOverdue) return true;
+  if (!item.approval.nextReviewAt) return false;
+  const limit = new Date(now);
+  limit.setDate(limit.getDate() + 30);
+  return new Date(item.approval.nextReviewAt) <= limit;
+}
+
+/** Normalise pour la recherche : sans casse ni accents, pour que « securite » trouve « Sécurité ». */
+function fold(value: string): string {
+  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+export function filterDocuments<T extends Browsable>(
+  documents: readonly T[],
+  filters: DocumentFilters,
+  userId: number,
+  now: Date = new Date(),
+): T[] {
+  const words = fold(filters.query).split(/\s+/).filter(Boolean);
+  return documents.filter((item) => {
+    if (filters.category && item.category !== filters.category) return false;
+    if (filters.status && item.status !== filters.status) return false;
+    if (
+      filters.classification &&
+      item.classification !== filters.classification
+    )
+      return false;
+    if (filters.mine && item.owner.id !== userId) return false;
+    if (filters.reviewDue && !isReviewDue(item, now)) return false;
+    if (filters.withFile && !item.file) return false;
+    if (words.length === 0) return true;
+    const haystack = fold(
+      `${item.title} ${item.category} ${item.excerpt} ${item.owner.firstName} ${item.owner.lastName}`,
+    );
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
+export function sortDocuments<T extends Browsable>(
+  documents: readonly T[],
+  key: SortKey,
+  direction: SortDirection,
+): T[] {
+  const sign = direction === "asc" ? 1 : -1;
+  const value = (item: T): string => {
+    switch (key) {
+      case "title":
+        return fold(item.title);
+      case "category":
+        return fold(item.category);
+      case "status":
+        return item.status;
+      case "nextReviewAt":
+        return item.approval.nextReviewAt ?? "";
+      default:
+        return item.updatedAt;
+    }
+  };
+  return [...documents].sort((left, right) => {
+    const a = value(left);
+    const b = value(right);
+    // Les revues non planifiées passent toujours en dernier, quel que soit le sens du tri.
+    if (key === "nextReviewAt" && (a === "" || b === "")) {
+      return a === b ? 0 : a === "" ? 1 : -1;
+    }
+    return a < b ? -sign : a > b ? sign : 0;
+  });
+}
+
+/** Catégories avec leur nombre de documents, triées par nom. */
+export function categoryCounts(
+  documents: ReadonlyArray<Pick<IsmsDocument, "category">>,
+): Array<{ category: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const item of documents) {
+    counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([category, count]) => ({ category, count }))
+    .sort((left, right) => left.category.localeCompare(right.category, "fr"));
+}
+
+export function paginate<T>(items: readonly T[], page: number, size: number) {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const current = Math.min(Math.max(1, page), pages);
+  return {
+    items: items.slice((current - 1) * size, current * size),
+    page: current,
+    pages,
+    total: items.length,
+  };
+}
+
+export function activeFilterCount(filters: DocumentFilters): number {
+  return [
+    filters.query.trim() !== "",
+    filters.category !== null,
+    filters.status !== "",
+    filters.classification !== "",
+    filters.mine,
+    filters.reviewDue,
+    filters.withFile,
+  ].filter(Boolean).length;
+}

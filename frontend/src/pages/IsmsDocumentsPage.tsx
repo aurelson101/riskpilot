@@ -18,7 +18,6 @@ import {
   Box,
   Button,
   Card,
-  CardActions,
   CardContent,
   Chip,
   Dialog,
@@ -49,6 +48,7 @@ import { useAuth } from "../auth/useAuth";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
 import { useConfirmation } from "../components/confirmation-context";
 import { ExportMenu } from "../components/ExportMenu";
+import { DocumentBrowser } from "../components/isms/DocumentBrowser";
 import {
   classificationLabels,
   mandatoryStateLabels,
@@ -102,11 +102,10 @@ export function IsmsDocumentsPage() {
   const confirm = useConfirmation();
   const { user } = useAuth();
   const client = useQueryClient();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const selectedCategory = searchParams.get("category")?.trim() || null;
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [showAll, setShowAll] = useState(false);
+  const setCategory = (category: string | null) =>
+    setSearchParams(category ? { category } : {}, { replace: true });
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<IsmsDocument | null>(null);
@@ -120,6 +119,17 @@ export function IsmsDocumentsPage() {
   const [createdUrl, setCreatedUrl] = useState("");
   const [wordFile, setWordFile] = useState<File | null>(null);
   const [nextReviewAt, setNextReviewAt] = useState("");
+
+  // Ce qui a été saisi ou généré pour un document ne doit jamais apparaître dans un autre :
+  // lien de partage créé, date de revue, mot de passe, expiration, utilisateur d'ACL.
+  const selectDocument = (id: number | null) => {
+    setSelectedId(id);
+    setCreatedUrl("");
+    setNextReviewAt("");
+    setSharePassword("");
+    setShareExpiry("");
+    setAclUserId("");
+  };
 
   const list = useQuery({
     queryKey: ["isms-documents"],
@@ -152,23 +162,6 @@ export function IsmsDocumentsPage() {
       ].sort((left, right) => left.localeCompare(right, "fr")),
     [list.data],
   );
-  const documents = useMemo(() => {
-    const filtered = (list.data ?? []).filter(
-      (item) =>
-        (!selectedCategory || item.category === selectedCategory) &&
-        (!statusFilter ||
-          (statusFilter === "REVIEW_OVERDUE"
-            ? item.approval.reviewOverdue
-            : item.status === statusFilter)) &&
-        `${item.title} ${item.category} ${person(item.owner)}`
-          .toLowerCase()
-          .includes(search.toLowerCase()),
-    );
-
-    return selectedCategory || showAll || search || statusFilter
-      ? filtered
-      : filtered.slice(0, 10);
-  }, [list.data, search, selectedCategory, showAll, statusFilter]);
   const summary = useMemo(
     () => summarizeDocuments(list.data ?? []),
     [list.data],
@@ -194,7 +187,7 @@ export function IsmsDocumentsPage() {
       await refresh();
       setWordFile(null);
       setEditorOpen(false);
-      setSelectedId(response.data.id);
+      selectDocument(response.data.id);
     },
     onError: (caught) => setError(message(caught)),
   });
@@ -205,7 +198,7 @@ export function IsmsDocumentsPage() {
     onSuccess: async (created) => {
       await refresh();
       setTab(0);
-      setSelectedId(created.id);
+      selectDocument(created.id);
     },
     onError: async (caught) => {
       // Le modèle a déjà servi : on ouvre le document existant au lieu d'afficher une erreur.
@@ -215,7 +208,7 @@ export function IsmsDocumentsPage() {
         caught.response.data?.id
       ) {
         setTab(0);
-        setSelectedId(caught.response.data.id);
+        selectDocument(caught.response.data.id);
         return;
       }
       setError(message(caught));
@@ -229,7 +222,7 @@ export function IsmsDocumentsPage() {
   const remove = useMutation({
     mutationFn: (id: number) => api.delete(`/isms-documents/${id}`),
     onSuccess: async () => {
-      setSelectedId(null);
+      selectDocument(null);
       await refresh();
     },
     onError: (caught) => setError(message(caught)),
@@ -291,7 +284,12 @@ export function IsmsDocumentsPage() {
   const openCreate = () => {
     setEditing(null);
     setWordFile(null);
-    setForm({ ...emptyForm, ownerId: user?.id ?? 0 });
+    // Dans une catégorie, un nouveau document y est classé d'office.
+    setForm({
+      ...emptyForm,
+      category: selectedCategory ?? emptyForm.category,
+      ownerId: user?.id ?? 0,
+    });
     setError("");
     setEditorOpen(true);
   };
@@ -341,12 +339,11 @@ export function IsmsDocumentsPage() {
       >
         <Box>
           <Typography variant="h4" fontWeight={750}>
-            {selectedCategory ?? "Publications ISMS récentes"}
+            Documents du SMSI
           </Typography>
           <Typography color="text.secondary">
-            {selectedCategory
-              ? `Documents accessibles de la catégorie ${selectedCategory}`
-              : "Les 10 derniers documents accessibles, toutes catégories confondues"}
+            Politiques, procédures, registres et preuves : recherchez, filtrez
+            et classez vos documents
           </Typography>
         </Box>
         <Stack direction="row" gap={1} flexWrap="wrap" alignItems="flex-start">
@@ -424,7 +421,7 @@ export function IsmsDocumentsPage() {
                       key={linked.id}
                       size="small"
                       onClick={() => {
-                        setSelectedId(linked.id);
+                        selectDocument(linked.id);
                         setTab(0);
                       }}
                     >
@@ -442,132 +439,35 @@ export function IsmsDocumentsPage() {
           {error}
         </Alert>
       )}
-      <Stack direction={{ xs: "column", sm: "row" }} gap={2}>
-        <TextField
-          label="Rechercher"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          fullWidth
-        />
-        <TextField
-          select
-          label="Statut"
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
-          sx={{ minWidth: 220 }}
-        >
-          <MenuItem value="">Tous les statuts</MenuItem>
-          {Object.entries(statusLabels).map(([value, label]) => (
-            <MenuItem key={value} value={value}>
-              {label}
-            </MenuItem>
-          ))}
-          <MenuItem value="REVIEW_OVERDUE">Revue en retard</MenuItem>
-        </TextField>
-      </Stack>
       {list.isError && (
         <Alert severity="error">Impossible de charger les documents.</Alert>
       )}
-      <Grid container spacing={2}>
-        {documents.map((document) => (
-          <Grid key={document.id} size={{ xs: 12, md: 6, xl: 4 }}>
-            <Card
-              variant="outlined"
-              sx={{ height: "100%", display: "flex", flexDirection: "column" }}
-            >
-              <CardContent sx={{ flexGrow: 1 }}>
-                <Stack direction="row" justifyContent="space-between" gap={1}>
-                  <Typography variant="h6">{document.title}</Typography>
-                  <Chip size="small" label={`v${document.currentVersion}`} />
-                </Stack>
-                <Stack direction="row" gap={1} flexWrap="wrap" mt={1.5}>
-                  <Chip
-                    size="small"
-                    label={document.category}
-                    color="primary"
-                    variant="outlined"
-                  />
-                  <Chip
-                    size="small"
-                    color={
-                      document.status === "APPROVED" ? "success" : "default"
-                    }
-                    label={statusLabels[document.status]}
-                  />
-                  {document.approval.reviewOverdue && (
-                    <Chip size="small" label="Revue en retard" color="error" />
-                  )}
-                  <Chip
-                    size="small"
-                    icon={
-                      document.visibility === "RESTRICTED" ? (
-                        <LockOutlined />
-                      ) : undefined
-                    }
-                    label={classificationLabels[document.classification]}
-                  />
-                </Stack>
-                <Typography variant="body2" color="text.secondary" mt={2}>
-                  {document.excerpt || "Aucun résumé disponible."}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" mt={2}>
-                  Propriétaire : {person(document.owner)}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Mis à jour {date(document.updatedAt, locale)}
-                </Typography>
-              </CardContent>
-              <CardActions>
-                <Button
-                  onClick={() => {
-                    setSelectedId(document.id);
-                    setTab(0);
-                  }}
-                >
-                  Ouvrir
-                </Button>
-                {document.permissions.edit && (
-                  <IconButton
-                    aria-label="Modifier"
-                    onClick={async () => {
-                      const full = (
-                        await api.get<IsmsDocument>(
-                          `/isms-documents/${document.id}`,
-                        )
-                      ).data;
-                      openEdit(full);
-                    }}
-                  >
-                    <EditOutlined />
-                  </IconButton>
-                )}
-              </CardActions>
-            </Card>
-          </Grid>
-        ))}
-        {!selectedCategory &&
-          !showAll &&
-          !search &&
-          !statusFilter &&
-          (list.data?.length ?? 0) > 10 && (
-            <Grid size={12}>
-              <Button onClick={() => setShowAll(true)}>
-                {`Afficher les ${list.data?.length} documents`}
-              </Button>
-            </Grid>
-          )}
-        {!list.isLoading && documents.length === 0 && (
-          <Grid size={12}>
-            <Alert severity="info">
-              Aucun document ne correspond à votre recherche.
-            </Alert>
-          </Grid>
-        )}
-      </Grid>
+      <DocumentBrowser
+        documents={list.data ?? []}
+        loading={list.isLoading}
+        userId={user?.id ?? 0}
+        locale={locale}
+        category={selectedCategory}
+        onCategoryChange={setCategory}
+        onOpen={(document) => {
+          selectDocument(document.id);
+          setTab(0);
+        }}
+        onEdit={async (document) => {
+          try {
+            const full = (
+              await api.get<IsmsDocument>(`/isms-documents/${document.id}`)
+            ).data;
+            openEdit(full);
+          } catch (caught) {
+            setError(message(caught));
+          }
+        }}
+      />
 
       <Dialog
         open={selectedId !== null}
-        onClose={() => setSelectedId(null)}
+        onClose={() => selectDocument(null)}
         fullWidth
         maxWidth="lg"
         fullScreen={false}
@@ -964,7 +864,7 @@ export function IsmsDocumentsPage() {
               </Button>
             </Tooltip>
           )}
-          <Button onClick={() => setSelectedId(null)}>Fermer</Button>
+          <Button onClick={() => selectDocument(null)}>Fermer</Button>
         </DialogActions>
       </Dialog>
 
