@@ -20,7 +20,7 @@ wait_http() {
   done
 }
 
-for service in backend frontend demo-reset-scheduler; do
+for service in backend frontend nginx demo-reset-scheduler; do
   container="riskpilot_demo-${service}-1"
   docker inspect -f '{{.Config.Image}}' "$container" > "$state/$service" 2>/dev/null || :
 done
@@ -33,6 +33,7 @@ rollback() {
   }
   RISKPILOT_BACKEND_IMAGE=$(cat "$state/backend") \
   RISKPILOT_FRONTEND_IMAGE=$(cat "$state/frontend") \
+  RISKPILOT_NGINX_IMAGE=$(cat "$state/nginx") \
   RISKPILOT_DEMO_RESET_IMAGE=$(cat "$state/demo-reset-scheduler") \
     deploy/demo/start-sequential.sh || true
   $compose restart nginx || true
@@ -40,12 +41,13 @@ rollback() {
 trap 'rollback' INT TERM HUP
 
 if [ "${RISKPILOT_SKIP_BUILD:-0}" = 1 ]; then
-  for image in "$backend_candidate" "$frontend_candidate" "$reset_candidate"; do
+  for image in "$backend_candidate" "$frontend_candidate" "$reset_candidate" "${RISKPILOT_NGINX_IMAGE:-riskpilot-nginx:local}"; do
     docker image inspect "$image" >/dev/null 2>&1 || { echo "Image préchargée absente : $image" >&2; exit 66; }
   done
 else
   RISKPILOT_BACKEND_IMAGE=$backend_candidate $compose build backend
   RISKPILOT_FRONTEND_IMAGE=$frontend_candidate $compose build frontend
+  $compose build nginx
   RISKPILOT_DEMO_RESET_IMAGE=$reset_candidate $compose build demo-reset-scheduler
 fi
 

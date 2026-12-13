@@ -16,6 +16,7 @@ docker compose $compose_files config -q
 # jwt-init utilisent ensuite exactement cette même image.
 docker compose $compose_files build backend
 docker compose $compose_files build frontend
+docker compose $compose_files build nginx
 docker compose $compose_files build demo-reset-scheduler
 
 docker compose $compose_files run --rm backend php bin/console doctrine:migrations:migrate --no-interaction

@@ -29,6 +29,7 @@ CMD ["php-fpm", "-F"]
 
 FROM base AS production
 ENV APP_ENV=prod APP_DEBUG=0
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 # Ne pas annoncer la version de PHP dans les réponses (en-tête X-Powered-By).
 RUN printf 'expose_php=Off\n' > "$PHP_INI_DIR/conf.d/zz-hardening.ini"
 COPY . .

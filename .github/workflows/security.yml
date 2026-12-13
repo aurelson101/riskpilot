@@ -77,10 +77,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [backend, frontend]
+        include:
+          - { component: backend, context: backend }
+          - { component: frontend, context: frontend }
+          - { component: nginx, context: docker/nginx }
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --target production -t riskpilot-${{ matrix.component }}:ci ./${{ matrix.component }}
+      - run: docker build --target production -t riskpilot-${{ matrix.component }}:ci ./${{ matrix.context }}
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: riskpilot-${{ matrix.component }}:ci

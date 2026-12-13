@@ -18,8 +18,10 @@ ENV VITE_DEMO_MODE=$VITE_DEMO_MODE
 ENV NODE_OPTIONS=--max-old-space-size=512
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine AS production
+FROM ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine AS production
+USER root
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 USER nginx
-HEALTHCHECK CMD wget -qO- http://localhost:8080/ >/dev/null || exit 1
+HEALTHCHECK CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1

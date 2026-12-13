@@ -19,7 +19,8 @@ x-backend: &backend
 
 services:
   nginx:
-    image: nginx:1.30.6-alpine
+    image: ${RISKPILOT_NGINX_IMAGE:-riskpilot-nginx:local}
+    build: ./docker/nginx
     ports:
       - "8080:80"
     volumes:
