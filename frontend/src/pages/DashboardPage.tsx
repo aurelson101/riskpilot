@@ -13,7 +13,8 @@ import {
 } from "@mui/material";
 import { DownloadOutlined, PrintOutlined } from "@mui/icons-material";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
+import { HomePanel, type HomeContext } from "../components/HomePanel";
 import {
   Cell,
   Legend,
@@ -44,6 +45,7 @@ const levelLabels: Record<RiskLevel, string> = {
 
 export function DashboardPage() {
   const locale = useInterfaceLocale();
+  const home = useOutletContext<HomeContext | null>();
   const [exporting, setExporting] = useState<string | null>(null);
   const [exportError, setExportError] = useState(false);
   const query = useQuery({
@@ -93,8 +95,11 @@ export function DashboardPage() {
       setExporting(null);
     }
   };
+  const today = home && <HomePanel {...home} summary={data.summary} />;
+  if (home?.simple) return today;
   return (
     <Stack spacing={3}>
+      {today}
       <OnboardingPanel />
       <Stack
         direction={{ xs: "column", sm: "row" }}
@@ -290,7 +295,7 @@ export function DashboardPage() {
                   >
                     <Button
                       component={Link}
-                      to="/risks"
+                      to={`/risks?focus=${risk.id}`}
                       sx={{
                         textAlign: "left",
                         justifyContent: "flex-start",
@@ -345,7 +350,7 @@ export function DashboardPage() {
                     <Stack>
                       <Button
                         component={Link}
-                        to="/actions"
+                        to={`/actions?focus=${action.id}`}
                         sx={{
                           textAlign: "left",
                           justifyContent: "flex-start",

@@ -25,11 +25,12 @@ import {
 import { useState, type FormEvent } from "react";
 import axios from "axios";
 import { api } from "../api/client";
-import type { Asset, Scope, Threat, User } from "../api/types";
+import type { Asset, RiskScenario, Scope, Threat, User } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useLocation, useNavigate } from "react-router-dom";
 import { enumLabel } from "../i18n/enumLabel";
 import { CopilotPriorities, usePriorityView } from "./CopilotPriorities";
+import { GuidedPreparation } from "./GuidedPreparation";
 
 type Message = {
   role: "user" | "assistant";
@@ -132,7 +133,13 @@ export function GlobalCopilotDialog({
   const [advicePrompt, setAdvicePrompt] = useState<string | null>(null);
   const [adviceConsent, setAdviceConsent] = useState(false);
   const [tab, setTab] = useState<
-    "priorities" | "chat" | "overview" | "risk" | "compliance" | "isms"
+    | "priorities"
+    | "prepare"
+    | "chat"
+    | "overview"
+    | "risk"
+    | "compliance"
+    | "isms"
   >("priorities");
   const [messages, setMessages] = useState<Message[]>([]);
   const [mode, setMode] = useState<"ASSIST" | "PILOT">("ASSIST");
@@ -189,6 +196,20 @@ export function GlobalCopilotDialog({
   }));
   const canCreateRisk = user?.roles.some((role) =>
     ["ROLE_RISK_MANAGER", "ROLE_ADMIN", "ROLE_SUPER_ADMIN"].includes(role),
+  );
+  const canAudit = user?.roles.some((role) =>
+    ["ROLE_AUDITOR", "ROLE_ADMIN", "ROLE_SUPER_ADMIN"].includes(role),
+  );
+  const risks = useQuery({
+    queryKey: ["risks"],
+    enabled: open && tab === "compliance" && Boolean(canCreateRisk),
+    queryFn: async () => (await api.get<RiskScenario[]>("/risks")).data,
+  });
+  const activeRisks = risks.data?.filter(
+    (item) => !["CLOSED", "ARCHIVED", "ACCEPTED"].includes(item.status),
+  );
+  const relatedRisk = activeRisks?.find(
+    (item) => `risk-${item.id}` === complianceAction.complianceResultId,
   );
   const context = useQuery({
     queryKey: ["global-copilot-context"],
@@ -443,13 +464,14 @@ export function GlobalCopilotDialog({
       const source = complianceCatalog.data?.find(
         (item) => item.id === Number(complianceAction.complianceResultId),
       );
-      if (!source) throw new Error("Compliance source is unavailable.");
+      if (!source && !relatedRisk)
+        throw new Error("Action source is unavailable.");
 
       return (
         await api.post<{ id: number; title: string }>("/actions", {
           title: complianceAction.title,
           description: complianceAction.description || null,
-          relatedRiskId: null,
+          relatedRiskId: relatedRisk?.id ?? null,
           relatedControlId: null,
           ownerId: Number(complianceAction.ownerId),
           priority: complianceAction.priority,
@@ -465,12 +487,14 @@ export function GlobalCopilotDialog({
           evidence: [],
           ticketNumber: null,
           ticketUrl: null,
-          origin: "NON_CONFORMITY",
+          origin: source ? "NON_CONFORMITY" : "RISK_ASSESSMENT",
           actionType: complianceAction.actionType,
-          frameworkIds: [source.frameworkId],
-          requirementIds: [source.requirementId],
+          frameworkIds: source ? [source.frameworkId] : [],
+          requirementIds: source ? [source.requirementId] : [],
           customFields: {},
-          nonConformities: [{ type: "COMPLIANCE_RESULT", id: source.id }],
+          nonConformities: source
+            ? [{ type: "COMPLIANCE_RESULT", id: source.id }]
+            : [],
         })
       ).data;
     },
@@ -484,8 +508,10 @@ export function GlobalCopilotDialog({
       setComplianceInteractionId(null);
       await queryClient.invalidateQueries({ queryKey: ["actions"] });
       setSuccess({
-        label: `Action conformité créée : ${created.title}`,
-        href: "/actions",
+        label: relatedRisk
+          ? `Action créée : ${created.title}`
+          : `Action conformité créée : ${created.title}`,
+        href: `/actions?focus=${created.id}`,
       });
       setConfirmed(false);
     },
@@ -583,7 +609,10 @@ export function GlobalCopilotDialog({
   const complianceActionReady = Boolean(
     complianceAction.title.trim() &&
     complianceAction.description.trim() &&
-    complianceAction.complianceResultId &&
+    (relatedRisk ||
+      complianceCatalog.data?.some(
+        (item) => String(item.id) === complianceAction.complianceResultId,
+      )) &&
     complianceAction.ownerId &&
     complianceAction.dueDate,
   );
@@ -774,6 +803,9 @@ export function GlobalCopilotDialog({
               value="priorities"
               label={isEnglish ? "My priorities" : "Mes priorités"}
             />
+            {(canCreateRisk || canAudit) && (
+              <Tab value="prepare" label={isEnglish ? "Prepare" : "Préparer"} />
+            )}
             <Tab value="chat" label="Discussion" />
             <Tab value="overview" label="Synthèse GRC" />
             <Tab value="risk" label="Risque tiers guidé" />
@@ -793,6 +825,69 @@ export function GlobalCopilotDialog({
             </Alert>
           )}
           {failure && <Alert severity="error">{errorMessage(failure)}</Alert>}
+          {user && (canCreateRisk || canAudit) && (
+            <GuidedPreparation
+              user={user}
+              active={tab === "prepare"}
+              ai={Boolean(context.data?.enabled)}
+              manage={Boolean(canCreateRisk)}
+              audit={Boolean(canAudit)}
+              pending={pending}
+              riskStarted={Boolean(
+                risk.title || risk.description || riskRequest,
+              )}
+              actionStarted={Boolean(
+                complianceAction.title ||
+                complianceAction.description ||
+                complianceRequest,
+              )}
+              onPrepare={(kind, request, title) => {
+                setConfirmed(false);
+                setGuidedFromPilot(false);
+                setSuccess(null);
+                if (kind === "risk") {
+                  setRiskRequest(request);
+                  setRiskConsent(false);
+                  setRiskRationale("");
+                  setRiskInteractionId(null);
+                  setRisk({
+                    title,
+                    description: request,
+                    riskOwnerId: String(user.id),
+                    scopeId: "",
+                    assetId: "",
+                    threatId: "",
+                    likelihood: 3,
+                    impact: 3,
+                  });
+                } else {
+                  setComplianceRequest(request);
+                  setComplianceConsent(false);
+                  setComplianceRationale("");
+                  setComplianceInteractionId(null);
+                  const plan = isEnglish
+                    ? "1. Confirm scope and expected outcome.\n2. Implement the change and retain evidence.\n3. Check effectiveness before closing."
+                    : "1. Valider le périmètre et le résultat attendu.\n2. Réaliser la mesure et conserver une preuve.\n3. Vérifier son efficacité avant clôture.";
+                  setComplianceAction({
+                    title,
+                    description: request + "\n" + plan,
+                    complianceResultId: "",
+                    ownerId: String(user.id),
+                    priority: /\b(urgent[e]?|critical|critique)\b/i.test(
+                      request,
+                    )
+                      ? "HIGH"
+                      : "MEDIUM",
+                    actionType: "ORGANIZATIONAL",
+                    dueDate: new Date(Date.now() + 30 * 86_400_000)
+                      .toISOString()
+                      .slice(0, 10),
+                  });
+                }
+                setTab(kind);
+              }}
+            />
+          )}
           {tab === "priorities" && open && user && (
             <CopilotPriorities
               user={user}
@@ -1303,10 +1398,10 @@ export function GlobalCopilotDialog({
                 </>
               )}
               {complianceCatalog.isSuccess &&
-                complianceCatalog.data.length === 0 && (
+                complianceCatalog.data.length === 0 &&
+                activeRisks?.length === 0 && (
                   <Alert severity="warning">
-                    Aucune exigence partielle, non conforme ou non évaluée n’est
-                    disponible.
+                    Aucun risque actif ou écart de conformité disponible.
                   </Alert>
                 )}
               {complianceRationale && (
@@ -1341,11 +1436,17 @@ export function GlobalCopilotDialog({
               />
               <FormControl fullWidth>
                 <InputLabel id="global-copilot-compliance-result-label">
-                  Exigence ou écart concerné
+                  {isEnglish
+                    ? "Related requirement or gap / risk"
+                    : "Exigence ou écart concerné / risque"}
                 </InputLabel>
                 <Select
                   labelId="global-copilot-compliance-result-label"
-                  label="Exigence ou écart concerné"
+                  label={
+                    isEnglish
+                      ? "Related requirement or gap / risk"
+                      : "Exigence ou écart concerné / risque"
+                  }
                   value={complianceAction.complianceResultId}
                   onChange={(event) =>
                     setComplianceAction({
@@ -1357,6 +1458,11 @@ export function GlobalCopilotDialog({
                   {complianceCatalog.data?.map((item) => (
                     <MenuItem key={item.id} value={String(item.id)}>
                       {item.label} · {item.status.replaceAll("_", " ")}
+                    </MenuItem>
+                  ))}
+                  {activeRisks?.map((item) => (
+                    <MenuItem key={`risk-${item.id}`} value={`risk-${item.id}`}>
+                      {isEnglish ? "Risk" : "Risque"} · {item.title}
                     </MenuItem>
                   ))}
                 </Select>
@@ -1452,8 +1558,11 @@ export function GlobalCopilotDialog({
                 />
               </Stack>
               <Typography>
-                Aperçu : action ouverte, origine Écart de conformité,
-                progression 0 %. Aucune preuve n’est ajoutée automatiquement.
+                {relatedRisk
+                  ? isEnglish
+                    ? "Open action linked to the selected risk. No evidence is added."
+                    : "Action ouverte liée au risque sélectionné. Aucune preuve n’est ajoutée automatiquement."
+                  : "Aperçu : action ouverte, origine Écart de conformité, progression 0 %. Aucune preuve n’est ajoutée automatiquement."}
               </Typography>
               <FormControlLabel
                 control={
@@ -1474,7 +1583,11 @@ export function GlobalCopilotDialog({
                 }
                 onClick={() => createComplianceAction.mutate()}
               >
-                Confirmer et créer l’action de conformité
+                {relatedRisk
+                  ? isEnglish
+                    ? "Confirm and create action"
+                    : "Confirmer et créer l’action"
+                  : "Confirmer et créer l’action de conformité"}
               </Button>
             </Stack>
           )}

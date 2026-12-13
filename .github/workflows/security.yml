@@ -74,14 +74,16 @@ jobs:
           exit-code: '1'
   container-scan:
     runs-on: ubuntu-latest
-    needs: quality
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - run: cp .env.example .env
-      - run: docker compose build backend frontend
+      - run: docker build --target production -t riskpilot-${{ matrix.component }}:ci ./${{ matrix.component }}
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: riskpilot-backend:local
+          image-ref: riskpilot-${{ matrix.component }}:ci
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'

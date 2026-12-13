@@ -52,6 +52,7 @@ import { useAuth } from "../auth/useAuth";
 import { ComplianceGovernancePanel } from "../components/compliance/ComplianceGovernancePanel";
 import { ComplianceCopilotDialog } from "../components/compliance/ComplianceCopilotDialog";
 import { EvidenceRegistryPanel } from "../components/compliance/EvidenceRegistryPanel";
+import { ReuseEvidenceDialog } from "../components/compliance/ReuseEvidenceDialog";
 import { buildComplianceSummary } from "./complianceSummary";
 import { FrameworkImportDialog } from "../components/compliance/FrameworkImportDialog";
 import { TisaxPanel } from "../components/compliance/TisaxPanel";
@@ -110,6 +111,7 @@ export function CompliancePage() {
     null,
   );
   const [guidedResultId, setGuidedResultId] = useState<number | null>(null);
+  const [evidenceResultId, setEvidenceResultId] = useState<number | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const [exportError, setExportError] = useState(false);
   const client = useQueryClient();
@@ -278,6 +280,9 @@ export function CompliancePage() {
     [results.data],
   );
   const resultItems = results.data ?? [];
+  const evidenceResult = resultItems.find(
+    (item) => item.id === evidenceResultId,
+  );
   const guidedIndex =
     guidedResultId === null
       ? -1
@@ -348,8 +353,8 @@ export function CompliancePage() {
                 onClick={() => setImportDialog(true)}
               >
                 {user.locale === "en"
-                  ? "Import a CSV framework"
-                  : "Importer un référentiel CSV"}
+                  ? "Import CSV or Excel"
+                  : "Importer CSV ou Excel"}
               </Button>
             )}
             <FrameworkImportDialog
@@ -974,6 +979,22 @@ export function CompliancePage() {
                           </FormControl>
                         </Stack>
                       </Stack>
+                      {canEditSelected && !assessmentIsLocked && (
+                        <Button
+                          size="small"
+                          disabled={
+                            updateResult.isPending ||
+                            updateAssessmentStatus.isPending
+                          }
+                          onClick={() => setEvidenceResultId(result.id)}
+                        >
+                          {user?.locale === "en"
+                            ? "Reuse evidence"
+                            : "Réutiliser des preuves"}
+                          {result.evidence.length > 0 &&
+                            ` · ${result.evidence.length} ${user?.locale === "en" ? "linked" : "liée(s)"}`}
+                        </Button>
+                      )}
                       {result.remediationAction && (
                         <Chip
                           sx={{ mt: 1 }}
@@ -1109,6 +1130,21 @@ export function CompliancePage() {
           </DialogActions>
         </Stack>
       </Dialog>
+      {evidenceResult && canEditSelected && !assessmentIsLocked && (
+        <ReuseEvidenceDialog
+          key={evidenceResult.id}
+          result={evidenceResult}
+          english={user?.locale === "en"}
+          saving={updateResult.isPending}
+          onClose={() => setEvidenceResultId(null)}
+          onConfirm={(evidence) =>
+            updateResult.mutate(
+              { result: evidenceResult, patch: { evidence } },
+              { onSettled: () => setEvidenceResultId(null) },
+            )
+          }
+        />
+      )}
       {copilotResult && (
         <ComplianceCopilotDialog
           result={copilotResult}

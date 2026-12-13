@@ -34,6 +34,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import type { Asset, Scope, User } from "../api/types";
 import { useAuth } from "../auth/useAuth";
+import { useSearchParams } from "react-router-dom";
 import { ExportMenu } from "../components/ExportMenu";
 import { useConfirmation } from "../components/confirmation-context";
 import { enumLabel } from "../i18n/enumLabel";
@@ -265,6 +266,13 @@ export function InventoryPage({
     queryKey: ["scopes"],
     queryFn: async () => (await api.get<Scope[]>("/scopes")).data,
   });
+  const [params, setParams] = useSearchParams();
+  const scopeId = kind === "assets" ? params.get("scopeId") : null;
+  const selectedScope = scopeId
+    ? scopes.data?.find(
+        (scope) => String(scope.id) === scopeId && scope.status === "ACTIVE",
+      )
+    : undefined;
   const assets = useQuery({
     queryKey: ["assets"],
     queryFn: async () => (await api.get<Asset[]>("/assets")).data,
@@ -291,6 +299,7 @@ export function InventoryPage({
     setEditing(null);
     setForm({
       ...initialForms[kind],
+      ...(selectedScope ? { scopeId: selectedScope.id } : {}),
       ...(responsibilityKinds.includes(kind) && user?.id
         ? { ownerId: user.id }
         : {}),
@@ -350,6 +359,28 @@ export function InventoryPage({
     : (query.data ?? []);
   return (
     <Stack spacing={3}>
+      {scopeId && (
+        <Alert
+          severity="info"
+          action={
+            <Button onClick={() => setParams({})}>
+              {user?.locale === "en" ? "Clear" : "Effacer"}
+            </Button>
+          }
+        >
+          {selectedScope
+            ? (user?.locale === "en"
+                ? "Scope for new assets"
+                : "Périmètre des nouveaux actifs") +
+              " · " +
+              selectedScope.name
+            : scopes.isPending
+              ? "…"
+              : user?.locale === "en"
+                ? "Scope unavailable"
+                : "Périmètre indisponible"}
+        </Alert>
+      )}
       <Stack
         direction={{ xs: "column", sm: "row" }}
         justifyContent="space-between"
@@ -385,6 +416,7 @@ export function InventoryPage({
             <Button
               variant="contained"
               startIcon={<Add />}
+              disabled={Boolean(scopeId && !selectedScope)}
               onClick={openCreate}
             >
               Créer

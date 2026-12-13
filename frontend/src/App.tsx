@@ -43,6 +43,8 @@ import {
   ListItemIcon,
   ListItemText,
   Stack,
+  ToggleButton,
+  ToggleButtonGroup,
   Toolbar,
   Typography,
   Collapse,
@@ -292,6 +294,7 @@ function RoleRoute({
 const adminRoles = ["ROLE_ADMIN", "ROLE_SUPER_ADMIN"] as const;
 
 type NavigationContextValue = {
+  simple: boolean;
   pathname: string;
   search: string;
   collapsed: boolean;
@@ -380,7 +383,8 @@ function NavGroup({
   onToggle: () => void;
   children: ReactNode;
 }) {
-  const { collapsed, mobile, expandMenu } = useNavigationContext();
+  const { collapsed, mobile, expandMenu, simple } = useNavigationContext();
+  if (simple && id !== "administration") return null;
   return (
     <>
       <Tooltip title={collapsed && !mobile ? label : ""} placement="right">
@@ -437,6 +441,17 @@ function NavGroup({
 
 function Layout() {
   const { user, logout, profileUnavailable, retryProfile } = useAuth();
+  const preference = `riskpilot.view.${user?.organization.id}.${user?.id}`;
+  const [simple, setSimple] = useState(() => {
+    const saved = localStorage.getItem(preference);
+    return saved
+      ? saved === "simple"
+      : !hasAnyRole(user?.roles, [
+          ...adminRoles,
+          "ROLE_RISK_MANAGER",
+          "ROLE_AUDITOR",
+        ]);
+  });
   const navigate = useNavigate();
   const [copilotOpen, setCopilotOpen] = useState(false);
   const location = useLocation();
@@ -580,6 +595,7 @@ function Layout() {
   const drawerContent = (
     <NavigationContext.Provider
       value={{
+        simple,
         pathname: location.pathname,
         search: location.search,
         collapsed,
@@ -630,6 +646,30 @@ function Layout() {
             label="Recherche transverse"
             icon={<SearchOutlined />}
           />
+          {simple && (
+            <>
+              <NavItem
+                path="/actions"
+                label="Plans d’action"
+                icon={<TaskAltOutlined />}
+              />
+              <NavItem
+                path="/risks"
+                label="Risques"
+                icon={<AssessmentOutlined />}
+              />
+              <NavItem
+                path="/compliance"
+                label="Conformité"
+                icon={<VerifiedUserOutlined />}
+              />
+              <NavItem
+                path="/reports/executive"
+                label="Rapport exécutif"
+                icon={<GridViewOutlined />}
+              />
+            </>
+          )}
           <NavGroup
             id="risk"
             label="Gestion des risques"
@@ -1012,6 +1052,31 @@ function Layout() {
               : (titleByPath[location.pathname] ?? "RiskPilot")}
           </Typography>
           <Stack direction="row" spacing={1.5} alignItems="center">
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              aria-label={
+                user.locale === "en" ? "Navigation mode" : "Mode de navigation"
+              }
+              value={simple ? "simple" : "expert"}
+              onChange={(_, value) => {
+                if (!value) return;
+                setSimple(value === "simple");
+                localStorage.setItem(preference, value);
+              }}
+              sx={{
+                "& .MuiToggleButton-root": {
+                  textTransform: "none",
+                  color: "inherit",
+                  px: 1,
+                  py: 0.5,
+                },
+                "& .Mui-selected": { fontWeight: 750 },
+              }}
+            >
+              <ToggleButton value="simple">Simple</ToggleButton>
+              <ToggleButton value="expert">Expert</ToggleButton>
+            </ToggleButtonGroup>
             <Avatar sx={{ bgcolor: "#1769e0", width: 34, height: 34 }}>
               {user.firstName[0]}
               {user.lastName[0]}
@@ -1058,7 +1123,9 @@ function Layout() {
         }}
       >
         <Container maxWidth="xl" sx={{ px: { xs: 1.5, sm: 3 } }}>
-          <Outlet />
+          <Outlet
+            context={{ user, simple, openCopilot: () => setCopilotOpen(true) }}
+          />
         </Container>
       </Box>
       <Tooltip title="Ouvrir le copilote IA" placement="left">
@@ -1123,7 +1190,11 @@ export default function App() {
               element={<PublicSupplierAssessmentPage />}
             />
             <Route element={<ProtectedRoute />}>
-              <Route element={<Layout />}>
+              <Route
+                element={
+                  <Layout key={`${user?.organization.id}.${user?.id}`} />
+                }
+              >
                 <Route index element={<DashboardPage />} />
                 <Route path="risks" element={<RisksPage />} />
                 <Route path="actions" element={<ActionsPage />} />

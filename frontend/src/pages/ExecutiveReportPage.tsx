@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { DownloadOutlined } from "@mui/icons-material";
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -24,7 +25,8 @@ import {
   Tooltip,
 } from "recharts";
 import { api } from "../api/client";
-import type { Dashboard, RiskLevel } from "../api/types";
+import { downloadApiFile } from "../api/download";
+import type { ActionPlan, Dashboard, RiskLevel } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useInterfaceLocale } from "../i18n/InterfaceLocaleContext";
 import { enumLabel } from "../i18n/enumLabel";
@@ -100,8 +102,109 @@ function ChartCard({
   );
 }
 
+type Scenario = { lossMostLikely?: number | string; currency?: string };
+
+function lossRanges(scenarios: Scenario[]) {
+  const ranges = new Map<string, { min: number; max: number; count: number }>();
+  let excluded = 0;
+  for (const scenario of scenarios) {
+    const currency =
+      typeof scenario.currency === "string"
+        ? scenario.currency.trim().toUpperCase()
+        : "";
+    const raw = scenario.lossMostLikely;
+    const amount =
+      typeof raw === "string" && /^\d+(\.\d+)?$/.test(raw.trim())
+        ? Number(raw)
+        : raw;
+    if (
+      !/^[A-Z]{3}$/.test(currency) ||
+      typeof amount !== "number" ||
+      !Number.isFinite(amount) ||
+      amount < 0
+    ) {
+      excluded++;
+      continue;
+    }
+    const range = ranges.get(currency) ?? {
+      min: amount,
+      max: amount,
+      count: 0,
+    };
+    range.min = Math.min(range.min, amount);
+    range.max = Math.max(range.max, amount);
+    range.count++;
+    ranges.set(currency, range);
+  }
+  return { ranges, excluded };
+}
+
+function CompletedActions({ locale }: { locale: string }) {
+  const actions = useQuery({
+    queryKey: ["actions"],
+    queryFn: async () => (await api.get<ActionPlan[]>("/actions")).data,
+  });
+  const english = locale === "en";
+  if (actions.isError)
+    return (
+      <Alert severity="warning">
+        {english
+          ? "Action history unavailable."
+          : "Historique des actions indisponible."}
+      </Alert>
+    );
+  if (!actions.data) return <LinearProgress />;
+  const now = new Date();
+  const completed = actions.data.filter(
+    (action) => action.status === "COMPLETED",
+  );
+  const dated = completed.filter((action) => action.completionDate);
+  const [previous, last] = [2, 1].map((offset) => {
+    const start = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const prefix = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-`;
+    return {
+      month: start.toLocaleDateString(locale, {
+        month: "long",
+        year: "numeric",
+      }),
+      count: dated.filter((a) => a.completionDate?.startsWith(prefix)).length,
+    };
+  });
+  const delta = last.count - previous.count;
+  return (
+    <Stack spacing={0.75}>
+      <Typography fontWeight={700}>
+        {english
+          ? "Completed actions · full months"
+          : "Actions terminées · mois complets"}
+      </Typography>
+      {dated.length > 0 && (
+        <Typography>
+          {previous.month} · {previous.count} → {last.month} · {last.count} (
+          {delta > 0 ? "+" : ""}
+          {delta})
+        </Typography>
+      )}
+      {completed.length === 0 && (
+        <Typography>
+          {english ? "No completed actions." : "Aucune action terminée."}
+        </Typography>
+      )}
+      {completed.length > dated.length && (
+        <Typography variant="body2" color="text.secondary">
+          {english
+            ? "Excluded without completion date"
+            : "Exclues faute de date de clôture"}{" "}
+          · {completed.length - dated.length}
+        </Typography>
+      )}
+    </Stack>
+  );
+}
+
 export function ExecutiveReportPage() {
   const locale = useInterfaceLocale();
+  const english = locale === "en";
   const { user } = useAuth();
   const query = useQuery({
     queryKey: ["dashboard"],
@@ -114,14 +217,24 @@ export function ExecutiveReportPage() {
         await api.get<{
           controls: { total: number; implemented: number };
           thirdParties: { total: number; critical: number };
-          financialScenarios: Array<{
-            lossMostLikely?: number;
-            currency?: string;
-          }>;
+          financialScenarios: Scenario[];
         }>("/executive-governance/vision-360")
       ).data,
   });
+  const downloadPdf = useMutation({
+    mutationFn: () =>
+      downloadApiFile("/dashboard/export", "riskpilot-executive-report.pdf"),
+  });
+  if (query.isError)
+    return (
+      <Alert severity="error">
+        {english ? "Report unavailable." : "Rapport indisponible."}
+      </Alert>
+    );
   if (!query.data) return <Typography>Préparation du rapport…</Typography>;
+  const { ranges, excluded } = lossRanges(
+    vision.data?.financialScenarios ?? [],
+  );
   const data = query.data;
   const riskData = (
     Object.entries(data.riskLevels) as Array<[RiskLevel, number]>
@@ -137,17 +250,6 @@ export function ExecutiveReportPage() {
     ["Échéances à 30 jours", data.summary.dueActions],
     ["Conformité", `${data.summary.globalCompliance}%`],
   ];
-  const downloadPdf = async () => {
-    const response = await api.get<Blob>("/dashboard/export", {
-      responseType: "blob",
-    });
-    const url = URL.createObjectURL(response.data);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "riskpilot-executive-report.pdf";
-    link.click();
-    URL.revokeObjectURL(url);
-  };
   return (
     <Stack className="executive-report" spacing={3}>
       <Stack
@@ -176,11 +278,23 @@ export function ExecutiveReportPage() {
           className="no-print"
           variant="contained"
           startIcon={<DownloadOutlined />}
-          onClick={() => void downloadPdf()}
+          disabled={downloadPdf.isPending}
+          onClick={() => downloadPdf.mutate()}
         >
-          Télécharger le rapport PDF gouverné
+          {downloadPdf.isPending
+            ? english
+              ? "Preparing PDF…"
+              : "Préparation du PDF…"
+            : "Télécharger le rapport PDF gouverné"}
         </Button>
       </Stack>
+      {downloadPdf.isError && (
+        <Alert severity="error">
+          {english
+            ? "PDF download failed. Please try again."
+            : "Échec du téléchargement du PDF. Réessayez."}
+        </Alert>
+      )}
       <Box
         sx={{
           display: "grid",
@@ -206,19 +320,61 @@ export function ExecutiveReportPage() {
           <Typography variant="h6" fontWeight={750} gutterBottom>
             Vision 360°
           </Typography>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={3}>
-            <Typography>
-              Contrôles : {vision.data?.controls.implemented ?? 0}/
-              {vision.data?.controls.total ?? 0} déployés
-            </Typography>
-            <Typography>
-              Tiers critiques : {vision.data?.thirdParties.critical ?? 0}/
-              {vision.data?.thirdParties.total ?? 0}
-            </Typography>
-            <Typography>
-              Scénarios financiers :{" "}
-              {vision.data?.financialScenarios.length ?? 0}
-            </Typography>
+          {vision.isError ? (
+            <Alert severity="warning">
+              {english ? "Overview unavailable." : "Vision 360° indisponible."}
+            </Alert>
+          ) : !vision.data ? (
+            <LinearProgress />
+          ) : (
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={3}>
+              <Typography>
+                Contrôles : {vision.data.controls.implemented}/
+                {vision.data.controls.total} déployés
+              </Typography>
+              <Typography>
+                Tiers critiques : {vision.data.thirdParties.critical}/
+                {vision.data.thirdParties.total}
+              </Typography>
+              <Typography>
+                Scénarios financiers : {vision.data.financialScenarios.length}
+              </Typography>
+            </Stack>
+          )}
+          <Stack direction={{ xs: "column", md: "row" }} gap={3} sx={{ mt: 2 }}>
+            {vision.isSuccess && vision.data.financialScenarios.length > 0 && (
+              <Stack spacing={0.75}>
+                <Typography fontWeight={700}>
+                  {english
+                    ? "Most likely losses per scenario"
+                    : "Pertes probables par scénario"}
+                </Typography>
+                {Array.from(ranges, ([currency, range]) => {
+                  const format = new Intl.NumberFormat(locale, {
+                    style: "currency",
+                    currency,
+                    currencyDisplay: "code",
+                  });
+                  return (
+                    <Typography key={currency}>
+                      {format.format(range.min)}
+                      {range.min !== range.max &&
+                        ` – ${format.format(range.max)}`}{" "}
+                      · {range.count} {english ? "scenario(s)" : "scénario(s)"}
+                    </Typography>
+                  );
+                })}
+                {excluded > 0 && (
+                  <Typography variant="body2" color="text.secondary">
+                    {english
+                      ? "Excluded for missing or invalid values"
+                      : "Exclus pour données manquantes ou invalides"}{" "}
+                    · {excluded}
+                  </Typography>
+                )}
+              </Stack>
+            )}
+            <CompletedActions locale={locale} />
           </Stack>
         </CardContent>
       </Card>
