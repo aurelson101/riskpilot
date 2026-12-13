@@ -47,6 +47,7 @@ import {
   ViewKanbanOutlined,
 } from "@mui/icons-material";
 import { useState, type DragEvent, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type {
   ActionPlan,
@@ -271,6 +272,28 @@ function ActionCard({
 }
 
 export function ActionsPage() {
+  const [params, setParams] = useSearchParams();
+  const focus = params.get("focus");
+  const riskId = params.get("risk");
+  return (
+    <ActionRegister
+      key={focus || riskId ? params.toString() : ""}
+      focus={focus}
+      riskId={riskId}
+      clear={() => setParams({})}
+    />
+  );
+}
+
+function ActionRegister({
+  focus,
+  riskId,
+  clear,
+}: {
+  focus: string | null;
+  riskId: string | null;
+  clear: () => void;
+}) {
   const locale = useInterfaceLocale();
   const confirm = useConfirmation();
   const queryClient = useQueryClient();
@@ -301,6 +324,9 @@ export function ActionsPage() {
     queryKey: ["risks"],
     queryFn: async () => (await api.get<RiskScenario[]>("/risks")).data,
   });
+  const selectedRisk = risks.data?.find(
+    (risk) => risk.status !== "ARCHIVED" && String(risk.id) === riskId,
+  );
   const controls = useQuery({
     queryKey: ["security-controls"],
     queryFn: async () =>
@@ -379,9 +405,14 @@ export function ActionsPage() {
     setEditing(null);
     setForm({
       ...emptyForm,
+      relatedRiskId: selectedRisk?.id ?? "",
       ownerId: user?.id ?? "",
       startDate: dateKey(today),
-      dueDate: dateKey(dueDate),
+      dueDate:
+        selectedRisk?.targetTreatmentDate &&
+        selectedRisk.targetTreatmentDate >= dateKey(today)
+          ? selectedRisk.targetTreatmentDate
+          : dateKey(dueDate),
     });
     setError("");
     setDialogOpen(true);
@@ -432,7 +463,12 @@ export function ActionsPage() {
     return (
       <Alert severity="error">Impossible de charger les plans d’action.</Alert>
     );
-  const actions = query.data ?? [];
+  const actions = (query.data ?? []).filter(
+    (action) =>
+      (!focus || String(action.id) === focus) &&
+      (!riskId ||
+        (action.relatedRisk && String(action.relatedRisk.id) === riskId)),
+  );
   const quickCounts = {
     toDo: actions.filter(
       (action) => !["COMPLETED", "CANCELLED"].includes(action.status),
@@ -550,12 +586,37 @@ export function ActionsPage() {
             </ToggleButton>
           </ToggleButtonGroup>
         </Stack>
-        {canManage && (
+        {canManage && (!riskId || selectedRisk) && (
           <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
             Créer une action
           </Button>
         )}
       </Stack>
+      {(focus || riskId) && (
+        <Alert
+          severity="info"
+          action={
+            <Button onClick={clear}>
+              {locale === "en" ? "All actions" : "Toutes les actions"}
+            </Button>
+          }
+        >
+          {riskId
+            ? (selectedRisk?.title ??
+              (risks.isPending
+                ? "…"
+                : locale === "en"
+                  ? "Risk unavailable"
+                  : "Risque indisponible"))
+            : actions.length
+              ? locale === "en"
+                ? "Selected action"
+                : "Action sélectionnée"
+              : locale === "en"
+                ? "Action unavailable"
+                : "Action indisponible"}
+        </Alert>
+      )}
       {error && !dialogOpen && <Alert severity="error">{error}</Alert>}
       <Card variant="outlined">
         <CardContent sx={{ py: 2, "&:last-child": { pb: 2 } }}>

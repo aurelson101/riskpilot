@@ -31,6 +31,7 @@ import {
 } from "@mui/material";
 import axios from "axios";
 import { useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type {
   RiskScenarioTemplate,
@@ -136,6 +137,8 @@ function message(error: unknown) {
 }
 
 export function RisksPage() {
+  const [params, setParams] = useSearchParams();
+  const focus = params.get("focus");
   const confirm = useConfirmation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -263,6 +266,9 @@ export function RisksPage() {
         Impossible de charger le registre des risques.
       </Alert>
     );
+  const visibleRisks = focus
+    ? query.data?.filter((risk) => String(risk.id) === focus)
+    : query.data;
   return (
     <Stack spacing={3}>
       <Stack
@@ -315,7 +321,26 @@ export function RisksPage() {
         onClose={() => setLibraryOpen(false)}
         onPick={openFromLibrary}
       />
-      <RiskGovernancePanel risks={query.data ?? []} />
+      {focus ? (
+        <Alert
+          severity="info"
+          action={
+            <Button onClick={() => setParams({})}>
+              {user?.locale === "en" ? "All risks" : "Tous les risques"}
+            </Button>
+          }
+        >
+          {visibleRisks?.length === 0
+            ? user?.locale === "en"
+              ? "Risk unavailable"
+              : "Risque indisponible"
+            : user?.locale === "en"
+              ? "Selected risk"
+              : "Risque sélectionné"}
+        </Alert>
+      ) : (
+        <RiskGovernancePanel risks={query.data ?? []} />
+      )}
       <Card variant="outlined">
         <CardContent>
           <Table aria-label="Registre des risques">
@@ -332,7 +357,7 @@ export function RisksPage() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {query.data?.map((risk) => (
+              {visibleRisks?.map((risk) => (
                 <TableRow key={risk.id} hover>
                   <TableCell>
                     <Typography fontWeight={650}>{risk.title}</Typography>

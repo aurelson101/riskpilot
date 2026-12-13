@@ -29,6 +29,7 @@ import type { Asset, Scope, Threat, User } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useLocation, useNavigate } from "react-router-dom";
 import { enumLabel } from "../i18n/enumLabel";
+import { CopilotPriorities } from "./CopilotPriorities";
 
 type Message = {
   role: "user" | "assistant";
@@ -128,8 +129,8 @@ export function GlobalCopilotDialog({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<
-    "chat" | "overview" | "risk" | "compliance" | "isms"
-  >("chat");
+    "priorities" | "chat" | "overview" | "risk" | "compliance" | "isms"
+  >("priorities");
   const [messages, setMessages] = useState<Message[]>([]);
   const [mode, setMode] = useState<"ASSIST" | "PILOT">("ASSIST");
   const [pilotActions, setPilotActions] = useState<PilotAction[]>([]);
@@ -541,12 +542,12 @@ export function GlobalCopilotDialog({
         {empty}
       </MenuItem>
     );
-  const resetConversation = () => {
+  const resetConversation = (prompt = "") => {
     setMessages([]);
     setMode("ASSIST");
     setPilotActions([]);
     setLastPilotRequest("");
-    setQuestion("");
+    setQuestion(prompt);
     setConsent(false);
     setGuidedFromPilot(false);
     setTab("chat");
@@ -586,7 +587,34 @@ export function GlobalCopilotDialog({
       <DialogTitle>Copilote IA RiskPilot</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
-          {context.data?.enabled ? (
+          {tab === "priorities" ? (
+            <Stack
+              direction="row"
+              gap={1}
+              alignItems="center"
+              justifyContent="space-between"
+            >
+              <Typography variant="body2" color="text.secondary">
+                {isEnglish
+                  ? "Up to three priorities, calculated locally. No data sent to AI."
+                  : "Jusqu’à trois priorités calculées localement. Aucun envoi à l’IA."}
+              </Typography>
+              {context.data?.enabled && (
+                <Button
+                  disabled={chat.isPending}
+                  sx={{ flexShrink: 0 }}
+                  onClick={() => {
+                    setMode("PILOT");
+                    setPilotActions([]);
+                    setConsent(false);
+                    setTab("chat");
+                  }}
+                >
+                  {isEnglish ? "Pilot mode" : "Mode pilotage"}
+                </Button>
+              )}
+            </Stack>
+          ) : context.data?.enabled ? (
             <Stack direction="row" gap={1} flexWrap="wrap">
               <Chip color="success" label="IA activée" />
               <Chip label={context.data.provider ?? "—"} />
@@ -604,25 +632,40 @@ export function GlobalCopilotDialog({
                 }
               />
             </Stack>
-          ) : (
-            <Alert severity="warning">
-              Configurez et activez Mistral, OpenAI ou Gemini dans Paramètres →
-              Intégrations pour discuter avec le copilote.
+          ) : tab === "chat" && !context.isPending ? (
+            <Alert severity="info">
+              {isEnglish
+                ? "AI chat is unavailable. Priorities and guided forms still work."
+                : "La discussion IA est indisponible. Les priorités et les formulaires guidés restent utilisables."}
+            </Alert>
+          ) : null}
+          {tab !== "priorities" && (
+            <Alert severity="info">
+              Le copilote prépare des conseils et brouillons. Une confirmation
+              humaine reste obligatoire avant toute création.
             </Alert>
           )}
-          <Alert severity="info">
-            Le copilote prépare des conseils et brouillons. Une confirmation
-            humaine reste obligatoire avant toute création.
-          </Alert>
           <Tabs
             value={tab}
             variant="scrollable"
             scrollButtons="auto"
+            allowScrollButtonsMobile
+            sx={{
+              "& .MuiTab-root": {
+                textTransform: "none",
+                px: 1.25,
+                minWidth: 0,
+              },
+            }}
             onChange={(_, value) => {
               setTab(value);
               setConfirmed(false);
             }}
           >
+            <Tab
+              value="priorities"
+              label={isEnglish ? "My priorities" : "Mes priorités"}
+            />
             <Tab value="chat" label="Discussion" />
             <Tab value="overview" label="Synthèse GRC" />
             <Tab value="risk" label="Risque tiers guidé" />
@@ -642,6 +685,21 @@ export function GlobalCopilotDialog({
             </Alert>
           )}
           {failure && <Alert severity="error">{errorMessage(failure)}</Alert>}
+          {tab === "priorities" && open && user && (
+            <CopilotPriorities
+              user={user}
+              contextual={context.data?.dataPolicy === "CONTEXTUAL"}
+              onOpen={(path) => {
+                navigate(path);
+                onClose();
+              }}
+              onAsk={
+                context.data?.enabled && !chat.isPending
+                  ? resetConversation
+                  : undefined
+              }
+            />
+          )}
           {tab === "chat" && (
             <>
               <ToggleButtonGroup
@@ -1354,7 +1412,11 @@ export function GlobalCopilotDialog({
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={resetConversation}>Nouvelle conversation</Button>
+        {tab !== "priorities" && (
+          <Button disabled={chat.isPending} onClick={() => resetConversation()}>
+            Nouvelle conversation
+          </Button>
+        )}
         <Button onClick={onClose}>Fermer</Button>
       </DialogActions>
     </Dialog>
