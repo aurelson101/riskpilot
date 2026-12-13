@@ -21,6 +21,7 @@ vi.mock("../api/client", () => ({ api: { get: vi.fn(), post: vi.fn() } }));
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.resetAllMocks();
 });
 
@@ -90,6 +91,62 @@ it("classe les retards avant les blocages et filtre par responsable sans IA", as
   expect(screen.queryByText("Site confidentiel")).toBeNull();
   expect(screen.getByText("Relance du fournisseur")).toBeVisible();
   expect(api.post).not.toHaveBeenCalled();
+});
+
+it("conserve la relance entre filtres et onglets et copie la version modifiée", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  openCopilot(false);
+  fireEvent.click(await screen.findByText("Préparer une relance"));
+  fireEvent.change(screen.getByLabelText("Brouillon local"), {
+    target: { value: "Relance personnalisée" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /^Risques ·/ }));
+  fireEvent.click(screen.getByRole("tab", { name: "Discussion" }));
+  expect(screen.queryByRole("textbox")).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Mes priorités" }));
+  fireEvent.click(screen.getByRole("button", { name: "Tout" }));
+  fireEvent.click(screen.getByText("Préparer une relance"));
+  expect(screen.getByLabelText("Brouillon local")).toHaveValue(
+    "Relance personnalisée",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Copier le message" }));
+  expect(await screen.findByText("Copié")).toBeVisible();
+  expect(writeText).toHaveBeenCalledWith("Relance personnalisée");
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it("isole un conseil de la discussion et de sa question en cours", async () => {
+  openCopilot(true);
+  await screen.findByText("Site confidentiel");
+  fireEvent.click(screen.getByRole("tab", { name: "Discussion" }));
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "Question en attente" },
+  });
+  fireEvent.click(screen.getByRole("tab", { name: "Mes priorités" }));
+  fireEvent.click(screen.getAllByText("Conseil IA")[0]);
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "Que faire demain ?" },
+  });
+  expect(screen.getByRole("button", { name: "Envoyer" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox"));
+  vi.mocked(api.post).mockResolvedValueOnce({
+    data: { answer: "Conseil de test" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+  expect(await screen.findByText("Conseil de test")).toBeVisible();
+  expect(api.post).toHaveBeenCalledWith(
+    "/copilot",
+    expect.objectContaining({
+      history: [],
+      question: "Que faire demain ?",
+      consent: true,
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Retour aux priorités" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Discussion" }));
+  expect(screen.getByRole("textbox")).toHaveValue("Question en attente");
 });
 
 it.each(["MINIMAL", "CONTEXTUAL"])(

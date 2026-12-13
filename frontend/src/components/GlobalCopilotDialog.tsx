@@ -29,7 +29,7 @@ import type { Asset, Scope, Threat, User } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { useLocation, useNavigate } from "react-router-dom";
 import { enumLabel } from "../i18n/enumLabel";
-import { CopilotPriorities } from "./CopilotPriorities";
+import { CopilotPriorities, usePriorityView } from "./CopilotPriorities";
 
 type Message = {
   role: "user" | "assistant";
@@ -128,6 +128,9 @@ export function GlobalCopilotDialog({
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const priorityView = usePriorityView();
+  const [advicePrompt, setAdvicePrompt] = useState<string | null>(null);
+  const [adviceConsent, setAdviceConsent] = useState(false);
   const [tab, setTab] = useState<
     "priorities" | "chat" | "overview" | "risk" | "compliance" | "isms"
   >("priorities");
@@ -227,6 +230,18 @@ export function GlobalCopilotDialog({
       (tab === "risk" || tab === "compliance") &&
       Boolean(canCreateRisk),
     queryFn: async () => (await api.get<User[]>("/users")).data,
+  });
+  const advice = useMutation({
+    mutationFn: async () =>
+      (
+        await api.post<{ answer: string }>("/copilot", {
+          question: advicePrompt,
+          consent: adviceConsent,
+          history: [],
+          mode: "ASSIST",
+          currentPath: location.pathname,
+        })
+      ).data.answer,
   });
   const chat = useMutation({
     mutationFn: async () =>
@@ -499,7 +514,13 @@ export function GlobalCopilotDialog({
   });
   const ask = (event: FormEvent) => {
     event.preventDefault();
-    if (question.trim().length >= 3 && consent) chat.mutate();
+    if (
+      context.data?.enabled &&
+      !chat.isPending &&
+      question.trim().length >= 3 &&
+      consent
+    )
+      chat.mutate();
   };
   const runPilotAction = (action: PilotAction) => {
     setConfirmed(false);
@@ -542,12 +563,12 @@ export function GlobalCopilotDialog({
         {empty}
       </MenuItem>
     );
-  const resetConversation = (prompt = "") => {
+  const resetConversation = () => {
     setMessages([]);
     setMode("ASSIST");
     setPilotActions([]);
     setLastPilotRequest("");
-    setQuestion(prompt);
+    setQuestion("");
     setConsent(false);
     setGuidedFromPilot(false);
     setTab("chat");
@@ -582,6 +603,99 @@ export function GlobalCopilotDialog({
     createComplianceAction.error ||
     createIsms.error;
 
+  if (advicePrompt !== null) {
+    const back = () => {
+      setAdvicePrompt(null);
+      setAdviceConsent(false);
+      advice.reset();
+    };
+    return (
+      <Dialog key="advice" open={open} onClose={back} fullWidth maxWidth="sm">
+        <DialogTitle>{isEnglish ? "Ask AI" : "Conseil IA"}</DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            <Typography variant="body2">
+              {isEnglish
+                ? "Chat history is excluded. No changes will be made."
+                : "L’historique de discussion est exclu de cet envoi. Aucune modification ne sera effectuée."}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {context.data?.provider} ·{" "}
+              {context.data?.dataPolicy === "CONTEXTUAL"
+                ? isEnglish
+                  ? "Contextual data"
+                  : "Données contextuelles"
+                : isEnglish
+                  ? "Minimal data"
+                  : "Données minimales"}
+            </Typography>
+            <TextField
+              multiline
+              fullWidth
+              label={isEnglish ? "Your question" : "Votre question"}
+              value={advicePrompt}
+              inputProps={{ maxLength: 2000 }}
+              disabled={advice.isPending || advice.isSuccess}
+              onChange={(event) => {
+                setAdvicePrompt(event.target.value);
+                setAdviceConsent(false);
+              }}
+            />
+            {advice.isError && (
+              <Alert severity="error">{errorMessage(advice.error)}</Alert>
+            )}
+            {advice.isSuccess ? (
+              <Typography
+                sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+              >
+                {advice.data}
+              </Typography>
+            ) : (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={adviceConsent}
+                    disabled={advice.isPending}
+                    onChange={(event) => setAdviceConsent(event.target.checked)}
+                  />
+                }
+                label={
+                  isEnglish
+                    ? "I authorize sending this question and the configured context to the AI provider."
+                    : "J’autorise l’envoi de cette question et du contexte configuré au fournisseur IA."
+                }
+              />
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={back}>
+            {isEnglish ? "Back to priorities" : "Retour aux priorités"}
+          </Button>
+          {!advice.isSuccess && (
+            <Button
+              variant="contained"
+              disabled={
+                !context.data?.enabled ||
+                !adviceConsent ||
+                advice.isPending ||
+                advicePrompt.trim().length < 3
+              }
+              onClick={() => advice.mutate()}
+            >
+              {advice.isPending
+                ? isEnglish
+                  ? "Sending…"
+                  : "Envoi…"
+                : isEnglish
+                  ? "Send"
+                  : "Envoyer"}
+            </Button>
+          )}
+        </DialogActions>
+      </Dialog>
+    );
+  }
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
       <DialogTitle>Copilote IA RiskPilot</DialogTitle>
@@ -596,8 +710,8 @@ export function GlobalCopilotDialog({
             >
               <Typography variant="body2" color="text.secondary">
                 {isEnglish
-                  ? "Up to three priorities, calculated locally. No data sent to AI."
-                  : "Jusqu’à trois priorités calculées localement. Aucun envoi à l’IA."}
+                  ? "Overdue and blocked items first. No data sent to AI."
+                  : "Les retards et blocages passent en premier. Aucun envoi à l’IA."}
               </Typography>
               {context.data?.enabled && (
                 <Button
@@ -632,19 +746,13 @@ export function GlobalCopilotDialog({
                 }
               />
             </Stack>
-          ) : tab === "chat" && !context.isPending ? (
+          ) : (tab === "chat" || tab === "overview") && !context.isPending ? (
             <Alert severity="info">
               {isEnglish
-                ? "AI chat is unavailable. Priorities and guided forms still work."
-                : "La discussion IA est indisponible. Les priorités et les formulaires guidés restent utilisables."}
+                ? "AI is unavailable. Use My priorities or the guided forms."
+                : "L’IA est indisponible. Utilisez Mes priorités ou les formulaires guidés."}
             </Alert>
           ) : null}
-          {tab !== "priorities" && (
-            <Alert severity="info">
-              Le copilote prépare des conseils et brouillons. Une confirmation
-              humaine reste obligatoire avant toute création.
-            </Alert>
-          )}
           <Tabs
             value={tab}
             variant="scrollable"
@@ -688,6 +796,7 @@ export function GlobalCopilotDialog({
           {tab === "priorities" && open && user && (
             <CopilotPriorities
               user={user}
+              view={priorityView}
               contextual={context.data?.dataPolicy === "CONTEXTUAL"}
               onOpen={(path) => {
                 navigate(path);
@@ -695,17 +804,18 @@ export function GlobalCopilotDialog({
               }}
               onAsk={
                 context.data?.enabled && !chat.isPending
-                  ? resetConversation
+                  ? setAdvicePrompt
                   : undefined
               }
             />
           )}
-          {tab === "chat" && (
+          {tab === "chat" && context.data?.enabled && (
             <>
               <ToggleButtonGroup
                 exclusive
                 fullWidth
                 value={mode}
+                disabled={chat.isPending}
                 onChange={(_, value) => {
                   if (value) {
                     setMode(value);
@@ -781,6 +891,7 @@ export function GlobalCopilotDialog({
                   multiline
                   minRows={2}
                   value={question}
+                  disabled={chat.isPending}
                   inputProps={{ maxLength: 2000 }}
                   onChange={(event) => setQuestion(event.target.value)}
                 />
@@ -788,6 +899,7 @@ export function GlobalCopilotDialog({
                   control={
                     <Checkbox
                       checked={consent}
+                      disabled={chat.isPending}
                       onChange={(event) => setConsent(event.target.checked)}
                     />
                   }
@@ -808,7 +920,7 @@ export function GlobalCopilotDialog({
               </Stack>
             </>
           )}
-          {tab === "overview" && (
+          {tab === "overview" && context.data?.enabled && (
             <Stack spacing={2}>
               {!canCreateRisk && (
                 <Alert severity="error">
@@ -957,53 +1069,61 @@ export function GlobalCopilotDialog({
                   Votre rôle ne permet pas de créer un risque.
                 </Alert>
               )}
-              <Alert severity="info">
-                Décrivez la situation : l’IA prépare les champs et rapproche la
-                demande de vos périmètres, actifs et menaces. Relisez ensuite le
-                brouillon avant de le créer avec le traitement « Réduire ».
-              </Alert>
-              {guidedFromPilot && (
-                <Alert severity="info">
-                  La demande a été préremplie par le mode pilotage. Vérifiez-la
-                  et donnez votre consentement avant un nouvel envoi IA.
-                </Alert>
-              )}
-              <TextField
-                label="Décrivez le risque à créer"
-                placeholder="Ex. Notre prestataire de paie héberge des données personnelles. Une compromission pourrait interrompre les salaires et exposer les dossiers employés."
-                multiline
-                minRows={3}
-                value={riskRequest}
-                inputProps={{ maxLength: 2000 }}
-                onChange={(event) => setRiskRequest(event.target.value)}
-              />
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={riskConsent}
-                    onChange={(event) => setRiskConsent(event.target.checked)}
+              {context.data?.enabled && canCreateRisk && (
+                <>
+                  <Alert severity="info">
+                    Décrivez la situation : l’IA prépare les champs et rapproche
+                    la demande de vos périmètres, actifs et menaces. Relisez
+                    ensuite le brouillon avant de le créer avec le traitement «
+                    Réduire ».
+                  </Alert>
+                  {guidedFromPilot && (
+                    <Alert severity="info">
+                      La demande a été préremplie par le mode pilotage.
+                      Vérifiez-la et donnez votre consentement avant un nouvel
+                      envoi IA.
+                    </Alert>
+                  )}
+                  <TextField
+                    label="Décrivez le risque à créer"
+                    placeholder="Ex. Notre prestataire de paie héberge des données personnelles. Une compromission pourrait interrompre les salaires et exposer les dossiers employés."
+                    multiline
+                    minRows={3}
+                    value={riskRequest}
+                    inputProps={{ maxLength: 2000 }}
+                    onChange={(event) => setRiskRequest(event.target.value)}
                   />
-                }
-                label="J’autorise l’envoi de cette demande et des noms du référentiel au fournisseur IA configuré."
-              />
-              <Button
-                variant="outlined"
-                disabled={
-                  !canCreateRisk ||
-                  !context.data?.enabled ||
-                  !riskConsent ||
-                  riskRequest.trim().length < 10 ||
-                  pending
-                }
-                onClick={() =>
-                  generateRisk.mutate({
-                    request: riskRequest,
-                    consent: riskConsent,
-                  })
-                }
-              >
-                Générer le brouillon avec l’IA
-              </Button>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={riskConsent}
+                        onChange={(event) =>
+                          setRiskConsent(event.target.checked)
+                        }
+                      />
+                    }
+                    label="J’autorise l’envoi de cette demande et des noms du référentiel au fournisseur IA configuré."
+                  />
+                  <Button
+                    variant="outlined"
+                    disabled={
+                      !canCreateRisk ||
+                      !context.data?.enabled ||
+                      !riskConsent ||
+                      riskRequest.trim().length < 10 ||
+                      pending
+                    }
+                    onClick={() =>
+                      generateRisk.mutate({
+                        request: riskRequest,
+                        consent: riskConsent,
+                      })
+                    }
+                  >
+                    Générer le brouillon avec l’IA
+                  </Button>
+                </>
+              )}
               {riskRationale && (
                 <Alert severity="warning">
                   <Typography fontWeight={600}>Justification IA</Typography>
@@ -1124,56 +1244,64 @@ export function GlobalCopilotDialog({
                   Votre rôle ne permet pas de créer une action de conformité.
                 </Alert>
               )}
-              <Alert severity="info">
-                Décrivez le besoin, l’écart ou le résultat attendu. L’IA formule
-                une action mesurable et la relie uniquement à une exigence
-                partielle, non conforme ou non évaluée de votre organisation.
-              </Alert>
-              {guidedFromPilot && (
-                <Alert severity="info">
-                  La demande a été préremplie par le mode pilotage. Vérifiez-la
-                  et donnez votre consentement avant un nouvel envoi IA.
-                </Alert>
-              )}
-              <TextField
-                label="Décrivez la demande de conformité"
-                placeholder="Ex. Nous devons formaliser la revue trimestrielle des accès privilégiés et conserver les preuves de validation."
-                multiline
-                minRows={3}
-                value={complianceRequest}
-                inputProps={{ maxLength: 2000 }}
-                onChange={(event) => setComplianceRequest(event.target.value)}
-              />
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={complianceConsent}
+              {context.data?.enabled && canCreateRisk && (
+                <>
+                  <Alert severity="info">
+                    Décrivez le besoin, l’écart ou le résultat attendu. L’IA
+                    formule une action mesurable et la relie uniquement à une
+                    exigence partielle, non conforme ou non évaluée de votre
+                    organisation.
+                  </Alert>
+                  {guidedFromPilot && (
+                    <Alert severity="info">
+                      La demande a été préremplie par le mode pilotage.
+                      Vérifiez-la et donnez votre consentement avant un nouvel
+                      envoi IA.
+                    </Alert>
+                  )}
+                  <TextField
+                    label="Décrivez la demande de conformité"
+                    placeholder="Ex. Nous devons formaliser la revue trimestrielle des accès privilégiés et conserver les preuves de validation."
+                    multiline
+                    minRows={3}
+                    value={complianceRequest}
+                    inputProps={{ maxLength: 2000 }}
                     onChange={(event) =>
-                      setComplianceConsent(event.target.checked)
+                      setComplianceRequest(event.target.value)
                     }
                   />
-                }
-                label="J’autorise l’envoi de cette demande et du catalogue de conformité au fournisseur IA configuré."
-              />
-              <Button
-                variant="outlined"
-                disabled={
-                  !canCreateRisk ||
-                  !context.data?.enabled ||
-                  !complianceConsent ||
-                  complianceRequest.trim().length < 10 ||
-                  !complianceCatalog.data?.length ||
-                  pending
-                }
-                onClick={() =>
-                  generateComplianceAction.mutate({
-                    request: complianceRequest,
-                    consent: complianceConsent,
-                  })
-                }
-              >
-                Formuler l’action avec l’IA
-              </Button>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={complianceConsent}
+                        onChange={(event) =>
+                          setComplianceConsent(event.target.checked)
+                        }
+                      />
+                    }
+                    label="J’autorise l’envoi de cette demande et du catalogue de conformité au fournisseur IA configuré."
+                  />
+                  <Button
+                    variant="outlined"
+                    disabled={
+                      !canCreateRisk ||
+                      !context.data?.enabled ||
+                      !complianceConsent ||
+                      complianceRequest.trim().length < 10 ||
+                      !complianceCatalog.data?.length ||
+                      pending
+                    }
+                    onClick={() =>
+                      generateComplianceAction.mutate({
+                        request: complianceRequest,
+                        consent: complianceConsent,
+                      })
+                    }
+                  >
+                    Formuler l’action avec l’IA
+                  </Button>
+                </>
+              )}
               {complianceCatalog.isSuccess &&
                 complianceCatalog.data.length === 0 && (
                   <Alert severity="warning">
@@ -1412,8 +1540,8 @@ export function GlobalCopilotDialog({
         </Stack>
       </DialogContent>
       <DialogActions>
-        {tab !== "priorities" && (
-          <Button disabled={chat.isPending} onClick={() => resetConversation()}>
+        {tab === "chat" && context.data?.enabled && (
+          <Button disabled={chat.isPending} onClick={resetConversation}>
             Nouvelle conversation
           </Button>
         )}

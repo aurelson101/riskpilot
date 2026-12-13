@@ -11,22 +11,119 @@ import {
   Typography,
 } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api/client";
 import type { ActionPlan, RiskScenario, User } from "../api/types";
 import { averageActionProgress } from "../pages/actionProgress";
 
+const pageSize = 3;
+
+export function usePriorityView() {
+  const [mine, setMine] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const [limit, setLimit] = useState(pageSize);
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  return {
+    mine,
+    setMine,
+    filter,
+    setFilter,
+    limit,
+    setLimit,
+    drafts,
+    setDrafts,
+  };
+}
+
+function FollowUp({
+  en,
+  value,
+  onChange,
+}: {
+  en: boolean;
+  value: string;
+  onChange: (text: string) => void;
+}) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [manual, setManual] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(value);
+      setManual(false);
+    } catch {
+      field.current?.select();
+      setManual(true);
+    }
+  }
+  return (
+    <Box
+      component="details"
+      sx={{
+        mt: 1,
+        "& summary": {
+          cursor: "pointer",
+          color: "primary.main",
+          fontSize: "0.875rem",
+        },
+      }}
+    >
+      <summary>{en ? "Prepare a follow-up" : "Préparer une relance"}</summary>
+      <TextField
+        fullWidth
+        multiline
+        size="small"
+        sx={{ mt: 1.5 }}
+        inputRef={field}
+        label={en ? "Local draft" : "Brouillon local"}
+        value={value}
+        onChange={(event) => {
+          setCopied(null);
+          setManual(false);
+          onChange(event.target.value);
+        }}
+      />
+      <Button size="small" disabled={!value.trim()} onClick={copy}>
+        {en ? "Copy message" : "Copier le message"}
+      </Button>
+      <Typography variant="caption" role="status">
+        {manual
+          ? en
+            ? "Copy the selected text manually."
+            : "Copiez le texte sélectionné manuellement."
+          : copied === value && (en ? "Copied" : "Copié")}
+      </Typography>
+    </Box>
+  );
+}
+
 type Props = {
   user: User;
+  view: ReturnType<typeof usePriorityView>;
   contextual: boolean;
   onOpen: (path: string) => void;
   onAsk?: (question: string) => void;
 };
 
-export function CopilotPriorities({ user, contextual, onOpen, onAsk }: Props) {
+export function CopilotPriorities({
+  user,
+  view,
+  contextual,
+  onOpen,
+  onAsk,
+}: Props) {
   const en = user.locale === "en";
-  const [mine, setMine] = useState(false);
-  const [filter, setFilter] = useState("all");
+  const {
+    mine,
+    setMine,
+    filter,
+    setFilter,
+    limit,
+    setLimit,
+    drafts,
+    setDrafts,
+  } = view;
   const actions = useQuery({
     queryKey: ["actions"],
     queryFn: async () => (await api.get<ActionPlan[]>("/actions")).data,
@@ -135,6 +232,7 @@ export function CopilotPriorities({ user, contextual, onOpen, onAsk }: Props) {
             if (value !== null) {
               setMine(value);
               setFilter("all");
+              setLimit(pageSize);
             }
           }}
           aria-label={en ? "Scope" : "Périmètre"}
@@ -149,7 +247,12 @@ export function CopilotPriorities({ user, contextual, onOpen, onAsk }: Props) {
           size="small"
           value={filter}
           aria-label={en ? "Show priorities" : "Afficher les priorités"}
-          onChange={(_, value) => setFilter(value ?? "all")}
+          onChange={(_, value) => {
+            if (value !== null) {
+              setFilter(value);
+              setLimit(pageSize);
+            }
+          }}
           sx={{
             "& .MuiToggleButton-root": {
               textTransform: "none",
@@ -197,7 +300,7 @@ export function CopilotPriorities({ user, contextual, onOpen, onAsk }: Props) {
                 : "Aucun élément actif. Pour démarrer, choisissez un scénario dans la bibliothèque des risques."}
         </Alert>
       )}
-      {matching.slice(0, 3).map((item) => {
+      {matching.slice(0, limit).map((item) => {
         const { source, date, path } = item;
         const action = "progress" in source;
         const kind = action ? "Action" : en ? "Risk" : "Risque";
@@ -321,40 +424,27 @@ export function CopilotPriorities({ user, contextual, onOpen, onAsk }: Props) {
               )}
             </Stack>
             {action && (item.overdue || item.blocked) && (
-              <Box
-                component="details"
-                sx={{
-                  mt: 1,
-                  "& summary": {
-                    cursor: "pointer",
-                    color: "primary.main",
-                    fontSize: "0.875rem",
-                  },
-                }}
-              >
-                <summary>
-                  {en ? "Prepare a follow-up" : "Préparer une relance"}
-                </summary>
-                <TextField
-                  fullWidth
-                  multiline
-                  size="small"
-                  sx={{ mt: 1.5 }}
-                  label={
-                    en ? "Local draft to copy" : "Brouillon local à copier"
-                  }
-                  onFocus={(event) => event.target.select()}
-                  defaultValue={
-                    en
-                      ? `Hello ${owner.firstName},\nCould you confirm progress on “${source.title}” (${metric}), any blockers and the next delivery date? Thank you.`
-                      : `Bonjour ${owner.firstName},\nPouvez-vous confirmer l’avancement de « ${source.title} » (${metric}), les éventuels blocages et la prochaine échéance ? Merci.`
-                  }
-                />
-              </Box>
+              <FollowUp
+                en={en}
+                onChange={(text) =>
+                  setDrafts((current) => ({ ...current, [source.id]: text }))
+                }
+                value={
+                  drafts[source.id] ??
+                  (en
+                    ? `Hello ${owner.firstName},\nCould you confirm progress on “${source.title}” (${metric}), any blockers and the next delivery date? Thank you.`
+                    : `Bonjour ${owner.firstName},\nPouvez-vous confirmer l’avancement de « ${source.title} » (${metric}), les éventuels blocages et la prochaine échéance ? Merci.`)
+                }
+              />
             )}
           </Box>
         );
       })}
+      {matching.length > limit && (
+        <Button variant="outlined" onClick={() => setLimit(limit + pageSize)}>
+          {en ? "Show more" : "Afficher plus"} ({limit}/{matching.length})
+        </Button>
+      )}
       <Stack direction="row" flexWrap="wrap" gap={1}>
         <Button onClick={() => onOpen("/risks")}>
           {en ? "Risk register" : "Registre des risques"}
