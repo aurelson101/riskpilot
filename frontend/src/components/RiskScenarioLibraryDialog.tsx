@@ -130,11 +130,16 @@ export function RiskScenarioLibraryDialog({
                         label={familyLabels[template.family] ?? template.family}
                       />
                       {DICP_AXES.map(([letter, axis, label]) => (
-                        <Tooltip key={axis} title={`${label} : ${template.dicp[axis]}/4`}>
+                        <Tooltip
+                          key={axis}
+                          title={`${label} : ${template.dicp[axis]}/4`}
+                        >
                           <Chip
                             size="small"
                             variant="outlined"
-                            color={template.dicp[axis] >= 3 ? "warning" : "default"}
+                            color={
+                              template.dicp[axis] >= 3 ? "warning" : "default"
+                            }
                             label={`${letter}${template.dicp[axis]}`}
                           />
                         </Tooltip>
@@ -146,7 +151,8 @@ export function RiskScenarioLibraryDialog({
                       />
                     </Stack>
                     <Typography variant="caption" color="text.secondary">
-                      Mesures ISO 27001 à envisager : {template.controls.join(", ")}
+                      Mesures ISO 27001 à envisager :{" "}
+                      {template.controls.join(", ")}
                     </Typography>
                   </Stack>
                   <Button

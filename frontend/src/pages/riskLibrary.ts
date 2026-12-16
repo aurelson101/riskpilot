@@ -1,8 +1,4 @@
-import type {
-  RiskScenarioTemplate,
-  Threat,
-  Vulnerability,
-} from "../api/types";
+import type { RiskScenarioTemplate, Threat, Vulnerability } from "../api/types";
 
 export const DICP_AXES = [
   ["D", "availability", "Disponibilité"],
