@@ -79,7 +79,10 @@ export function Nis2Page() {
           : item.complianceStatus === "NOT_ASSESSED"
             ? 2
             : 3;
-    return severity(left) - severity(right) || left.maturityLevel - right.maturityLevel;
+    return (
+      severity(left) - severity(right) ||
+      left.maturityLevel - right.maturityLevel
+    );
   });
   if (frameworks.isPending || assessments.isPending)
     return <CircularProgress aria-label="Chargement du pilotage NIS2" />;
@@ -136,7 +139,13 @@ export function Nis2Page() {
       />
       {current && (
         <Alert
-          severity={counts.NON_COMPLIANT ? "error" : counts.PARTIAL ? "warning" : "success"}
+          severity={
+            counts.NON_COMPLIANT
+              ? "error"
+              : counts.PARTIAL
+                ? "warning"
+                : "success"
+          }
           action={
             <Button component={Link} to="/actions" color="inherit" size="small">
               Voir les plans
@@ -160,43 +169,49 @@ export function Nis2Page() {
           <CardContent sx={{ overflowX: "auto" }}>
             {priorities.length === 0 ? (
               <Alert severity="info">
-                Aucune exigence évaluée : complétez l’évaluation pour obtenir les priorités de remédiation.
+                Aucune exigence évaluée : complétez l’évaluation pour obtenir
+                les priorités de remédiation.
               </Alert>
             ) : (
-            <Table aria-label="Exigences NIS2" sx={{ minWidth: 720 }}>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Exigence</TableCell>
-                  <TableCell>Statut</TableCell>
-                  <TableCell>Maturité</TableCell>
-                  <TableCell>Preuves</TableCell>
-                  <TableCell>Action</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {priorities.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <strong>{item.requirement.reference}</strong>
-                      <br />
-                      {item.requirement.title}
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={statusLabels[item.complianceStatus] ?? item.complianceStatus}
-                        color={statusColors[item.complianceStatus] ?? "default"}
-                        size="small"
-                      />
-                    </TableCell>
-                    <TableCell>{item.maturityLevel}/5</TableCell>
-                    <TableCell>{item.evidence.length}</TableCell>
-                    <TableCell>
-                      {item.remediationAction?.title ?? "—"}
-                    </TableCell>
+              <Table aria-label="Exigences NIS2" sx={{ minWidth: 720 }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Exigence</TableCell>
+                    <TableCell>Statut</TableCell>
+                    <TableCell>Maturité</TableCell>
+                    <TableCell>Preuves</TableCell>
+                    <TableCell>Action</TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHead>
+                <TableBody>
+                  {priorities.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell>
+                        <strong>{item.requirement.reference}</strong>
+                        <br />
+                        {item.requirement.title}
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          label={
+                            statusLabels[item.complianceStatus] ??
+                            item.complianceStatus
+                          }
+                          color={
+                            statusColors[item.complianceStatus] ?? "default"
+                          }
+                          size="small"
+                        />
+                      </TableCell>
+                      <TableCell>{item.maturityLevel}/5</TableCell>
+                      <TableCell>{item.evidence.length}</TableCell>
+                      <TableCell>
+                        {item.remediationAction?.title ?? "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             )}
           </CardContent>
         </Card>

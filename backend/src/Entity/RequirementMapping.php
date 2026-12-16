@@ -9,6 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: RequirementMappingRepository::class)]
 #[ORM\Table(name: 'requirement_mappings')]
+#[ORM\Index(name: 'idx_mapping_reviewer', columns: ['reviewed_by_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_requirement_mapping_org_pair', columns: ['organization_id', 'source_requirement_id', 'target_requirement_id'])]
 class RequirementMapping
 {
@@ -28,7 +29,6 @@ class RequirementMapping
     #[ORM\Column(length: 24, options: ['default' => 'MANUAL'])] private string $provenance;
     #[ORM\ManyToOne] #[ORM\JoinColumn(onDelete: 'RESTRICT')] private ?User $reviewedBy = null;
     #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $reviewedAt = null;
-
     public function __construct(Organization $organization, Requirement $source, Requirement $target, int $coveragePercent, bool $inheritEvidence, User $createdBy, ?string $rationale, string $relationType = 'UNSPECIFIED', string $provenance = 'MANUAL')
     {
         if ($source === $target || $coveragePercent < 1 || $coveragePercent > 100

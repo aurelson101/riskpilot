@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Application\CurrentUser;
+use App\Domain\Resilience\ContinuityReadiness;
 use App\Entity\ContinuityProcess;
 use App\Entity\SecurityIncident;
 use App\Entity\User;
@@ -12,7 +13,6 @@ use App\Repository\ActionPlanRepository;
 use App\Repository\AssetRepository;
 use App\Repository\ContinuityProcessRepository;
 use App\Repository\RiskScenarioRepository;
-use App\Domain\Resilience\ContinuityReadiness;
 use App\Repository\ScopeRepository;
 use App\Repository\SecurityIncidentRepository;
 use App\Repository\ThirdPartyRepository;

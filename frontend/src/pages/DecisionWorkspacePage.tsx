@@ -848,7 +848,7 @@ export function DecisionWorkspacePage() {
                 <TextField
                   type="date"
                   label="Échéance"
-                            slotProps={{ inputLabel: { shrink: true } }}
+                  slotProps={{ inputLabel: { shrink: true } }}
                   value={form.dueAt}
                   onChange={(event) =>
                     setForm({ ...form, dueAt: event.target.value })
@@ -1165,7 +1165,7 @@ export function DecisionWorkspacePage() {
                             fullWidth
                             type="date"
                             label="Au"
-                  slotProps={{ inputLabel: { shrink: true } }}
+                            slotProps={{ inputLabel: { shrink: true } }}
                             value={String(period.until ?? "")}
                             onChange={(event) =>
                               updatePeriod("until", event.target.value)

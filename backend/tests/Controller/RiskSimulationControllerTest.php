@@ -84,7 +84,7 @@ final class RiskSimulationControllerTest extends WebTestCase
         self::assertSame(['score' => 20, 'level' => 'CRITICAL'], $ransom['before']);
         self::assertSame(['score' => 6, 'level' => 'MODERATE'], $ransom['after']);
         self::assertTrue($ransom['reachesTarget']);
-        self::assertEquals(7000, $result["summary"]["cost"]);
+        self::assertEquals(7000, $result['summary']['cost']);
         self::assertSame('Segmenter le réseau', $ransom['actions'][0]['title']);
         self::assertTrue($ransom['actions'][0]['included']);
     }

@@ -15,7 +15,8 @@ export function csvDocument(rows: readonly (readonly unknown[])[]): string {
             )
               ++firstVisible;
             if (
-              (firstVisible < text.length && "=+@-".includes(text[firstVisible])) ||
+              (firstVisible < text.length &&
+                "=+@-".includes(text[firstVisible])) ||
               [9, 10, 13].includes(text.charCodeAt(0))
             )
               text = "'" + text;
