@@ -15,6 +15,7 @@ use Doctrine\ORM\Tools\SchemaTool;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 final class ExternalEvidencePilotTest extends WebTestCase
 {
@@ -44,6 +45,16 @@ final class ExternalEvidencePilotTest extends WebTestCase
             $em->persist($entity);
         }
         $em->flush();
+        $rateLimiter = self::getContainer()->get('limiter.service_api');
+        self::assertInstanceOf(RateLimiterFactoryInterface::class, $rateLimiter);
+        // SchemaTool reuses integration IDs, while the Symfony limiter cache survives the schema reset.
+        $serviceLimiters = [
+            $rateLimiter->create(hash('sha256', 'key:'.$service->getId())),
+            $rateLimiter->create(hash('sha256', 'key:'.$reader->getId())),
+        ];
+        foreach ($serviceLimiters as $limiter) {
+            $limiter->reset();
+        }
         $keys = ['test-ci-ed25519-01' => '0586c72966c391447f2bcaa87252ca545e8b265a619c78577c90caab4609cc1e'];
         // Even a mistaken binding to a foreign analysis must fail the organization lookup.
         $prior = $_ENV['EXTERNAL_EVIDENCE_BINDINGS'] ?? null;
@@ -110,6 +121,9 @@ final class ExternalEvidencePilotTest extends WebTestCase
             $client->jsonRequest('POST', $approve, [], ['HTTP_AUTHORIZATION' => 'Bearer '.$tokens->create($approver)]);
             self::assertResponseStatusCodeSame(422);
         } finally {
+            foreach ($serviceLimiters as $limiter) {
+                $limiter->reset();
+            }
             if (null === $prior) {
                 unset($_ENV['EXTERNAL_EVIDENCE_BINDINGS']);
             } else {
