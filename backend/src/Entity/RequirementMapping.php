@@ -9,6 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: RequirementMappingRepository::class)]
 #[ORM\Table(name: 'requirement_mappings')]
+#[ORM\Index(name: 'idx_mapping_reviewer', columns: ['reviewed_by_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_requirement_mapping_org_pair', columns: ['organization_id', 'source_requirement_id', 'target_requirement_id'])]
 class RequirementMapping
 {
