@@ -28,7 +28,7 @@ final class ContinuityReadiness
     private const SEVERE_CRITICALITIES = ['HIGH', 'CRITICAL'];
 
     /**
-     * @param list<array{date: string, achievedRtoHours?: ?int, achievedRpoHours?: ?int}>                                                                                     $exercises
+     * @param list<array{date: string, achievedRtoHours?: ?int, achievedRpoHours?: ?int}>                                                           $exercises
      * @param list<array{name: string, criticality: string, status: string, hasExitPlan: bool, contractEndsAt: ?string, nextAssessmentAt: ?string}> $suppliers Fournisseurs dont dépend le processus
      *
      * @return array{level: string, issues: list<array{code: string, severity: string, subject?: string}>, lastExerciseAt: ?string, lastAchievedRtoHours: ?int, lastAchievedRpoHours: ?int, rtoMet: ?bool, rpoMet: ?bool}
@@ -102,7 +102,7 @@ final class ContinuityReadiness
      * Un processus ne tient que si ses fournisseurs tiennent : plan de sortie, contrat et évaluation à jour (DORA art. 28, NIS2 art. 21).
      *
      * @param list<array{name: string, criticality: string, status: string, hasExitPlan: bool, contractEndsAt: ?string, nextAssessmentAt: ?string}> $suppliers
-     * @param callable(string, string, ?string): void                                                                                              $add
+     * @param callable(string, string, ?string): void                                                                                               $add
      */
     private function supplierIssues(array $suppliers, string $today, callable $add): void
     {

@@ -69,7 +69,7 @@ final readonly class IsmsDocumentController
         $ids = $input['ids'] ?? null;
         $action = $input['action'] ?? null;
         $value = $input['value'] ?? null;
-        if (!is_array($ids) || [] === $ids || count($ids) > 200 || array_filter($ids, static fn (mixed $id): bool => !is_int($id)) !== []
+        if (!is_array($ids) || [] === $ids || count($ids) > 200 || [] !== array_filter($ids, static fn (mixed $id): bool => !is_int($id))
             || !is_string($action) || !in_array($action, ['ARCHIVE', 'CATEGORY', 'CLASSIFICATION', 'OWNER', 'REVIEW'], true)) {
             return $this->invalid('Sélection ou action invalide (200 documents au plus).');
         }

@@ -28,7 +28,6 @@ class RequirementMapping
     #[ORM\Column(length: 24, options: ['default' => 'MANUAL'])] private string $provenance;
     #[ORM\ManyToOne] #[ORM\JoinColumn(onDelete: 'RESTRICT')] private ?User $reviewedBy = null;
     #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $reviewedAt = null;
-
     public function __construct(Organization $organization, Requirement $source, Requirement $target, int $coveragePercent, bool $inheritEvidence, User $createdBy, ?string $rationale, string $relationType = 'UNSPECIFIED', string $provenance = 'MANUAL')
     {
         if ($source === $target || $coveragePercent < 1 || $coveragePercent > 100
