@@ -120,12 +120,10 @@ describe("SSO login", () => {
   ])("handles %s without trapping the user", async (code) => {
     window.history.replaceState(null, "", "/login?sso=complete");
     vi.spyOn(api, "get").mockResolvedValue({ data: { items: [] } });
-    auth.loginSso
-      .mockResolvedValueOnce(true)
-      .mockRejectedValueOnce({
-        isAxiosError: true,
-        response: { status: 401, data: { code, message: "Test SSO failure" } },
-      });
+    auth.loginSso.mockResolvedValueOnce(true).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 401, data: { code, message: "Test SSO failure" } },
+    });
     show();
     const input = await screen.findByLabelText("Code MFA ou code de secours", {
       exact: false,

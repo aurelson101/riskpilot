@@ -15,12 +15,7 @@ import {
 import axios from "axios";
 import { api } from "../api/client";
 
-type Provider =
-  | "MISTRAL"
-  | "OPENAI"
-  | "GEMINI"
-  | "ANTHROPIC"
-  | "SELF_HOSTED";
+type Provider = "MISTRAL" | "OPENAI" | "GEMINI" | "ANTHROPIC" | "SELF_HOSTED";
 type AiSettings = {
   provider: Provider;
   baseUrl: string;
