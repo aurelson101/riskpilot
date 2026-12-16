@@ -25,7 +25,7 @@ final readonly class RiskSimulationController
     public function __invoke(Request $request): JsonResponse
     {
         $excluded = $request->toArray()['excludedActionIds'] ?? [];
-        if (!is_array($excluded) || count($excluded) > 2000 || array_filter($excluded, static fn (mixed $id): bool => !is_int($id)) !== []) {
+        if (!is_array($excluded) || count($excluded) > 2000 || [] !== array_filter($excluded, static fn (mixed $id): bool => !is_int($id))) {
             return new JsonResponse(['code' => 'VALIDATION_ERROR', 'message' => 'La liste des actions exclues est invalide.'], 422);
         }
         $actor = $this->currentUser->get();

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Application;
 
 use App\Domain\Resilience\ContinuityReadiness;
+use App\Domain\Risk\TreatmentSimulation;
 use App\Entity\Organization;
 use App\Entity\User;
-use App\Domain\Risk\TreatmentSimulation;
 use App\Repository\AssetRepository;
 use App\Repository\AuditProgramRepository;
 use App\Repository\ContinuityProcessRepository;
