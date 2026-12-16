@@ -1,6 +1,7 @@
 export type Locale = "fr" | "en";
 
 const pairs: Array<[fr: string, en: string]> = [
+  ["Déposer des preuves externes", "Submit external evidence"],
   ["Simple", "Simple"],
   ["Expert", "Expert"],
   ["Anthropic (Claude)", "Anthropic (Claude)"],

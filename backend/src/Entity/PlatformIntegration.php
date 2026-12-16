@@ -14,7 +14,7 @@ class PlatformIntegration
 {
     public const TYPES = ['OIDC', 'SAML', 'SCIM', 'DIRECTORY', 'API_KEY', 'WEBHOOK', 'CONNECTOR'];
     public const PROVIDERS = ['GOOGLE_WORKSPACE', 'MICROSOFT_ENTRA', 'KEYCLOAK', 'AUTHENTIK', 'ACTIVE_DIRECTORY', 'JIRA', 'SERVICENOW', 'GENERIC'];
-    public const SCOPES = ['risks:read', 'controls:read', 'actions:read', 'events:write', 'scim:write', 'scim:groups'];
+    public const SCOPES = ['risks:read', 'controls:read', 'actions:read', 'events:write', 'scim:write', 'scim:groups', 'workspace:evidence:submit'];
 
     #[ORM\Id, ORM\GeneratedValue, ORM\Column] private ?int $id = null;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')] private Organization $organization;

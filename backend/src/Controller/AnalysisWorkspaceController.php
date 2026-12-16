@@ -12,6 +12,7 @@ use App\Entity\Scope;
 use App\Entity\User;
 use App\Repository\AnalysisArtifactRepository;
 use App\Repository\RiskAnalysisRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -160,6 +161,9 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
         }try {
             $d = $r->toArray();
             $u = $this->currentUser->get();
+            if (str_starts_with(trim((string) ($d['idempotencyKey'] ?? '')), AnalysisArtifact::EXTERNAL_KEY_PREFIX)) {
+                return $this->error('INVALID_ARTIFACT', 'Clé d’idempotence réservée.', 422);
+            }
             $x = new AnalysisArtifact($u->getOrganization(), $a, $u, strtoupper((string) ($d['kind'] ?? '')), (string) ($d['title'] ?? ''), (array) ($d['payload'] ?? []), (string) ($d['idempotencyKey'] ?? ''));
             $this->em->persist($x);
             $this->em->flush();
@@ -171,19 +175,26 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
     }
 
     #[Route('/artifacts/{id<\d+>}/approve', methods: ['POST'])] #[IsGranted(User::ROLE_ADMIN)]
-    public function artifactApprove(int $id): JsonResponse
+    public function artifactApprove(int $id, Request $request): JsonResponse
     {
+        if ($request->headers->has('X-RiskPilot-Key')) {
+            return $this->error('INSUFFICIENT_SCOPE', 'Approbation réservée à un utilisateur habilité.', 403);
+        }
         $x = $this->artifacts->find($id);
         if (!$x instanceof AnalysisArtifact || $x->getOrganization() !== $this->currentUser->get()->getOrganization()) {
             return $this->error('NOT_FOUND', 'Artefact introuvable.', 404);
-        }try {
-            $x->approve($this->currentUser->get());
-            $this->em->flush();
+        }
+
+        return $this->em->wrapInTransaction(function () use ($x): JsonResponse {
+            $this->em->refresh($x, LockMode::PESSIMISTIC_WRITE);
+            try {
+                $x->approve($this->currentUser->get());
+            } catch (\LogicException $e) {
+                return $this->error('INVALID_APPROVAL', $e->getMessage(), 422);
+            }
 
             return new JsonResponse($this->artifact($x));
-        } catch (\LogicException $e) {
-            return $this->error('INVALID_APPROVAL', $e->getMessage(), 422);
-        }
+        });
     }
 
     #[Route('/imports/preview', methods: ['POST'])] #[IsGranted(User::ROLE_RISK_MANAGER)]

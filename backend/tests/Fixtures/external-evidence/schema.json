@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RiskPilot local EVIDENCE pilot envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "title",
+    "idempotencyKey",
+    "payload"
+  ],
+  "properties": {
+    "kind": {
+      "const": "EVIDENCE"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "pattern": "[^\\s]"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "pattern": "^[a-z0-9:._-]{1,128}$"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "scanner",
+        "target",
+        "summary",
+        "controlMappings",
+        "findings",
+        "evidenceIntegrity"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "1.0.0"
+        },
+        "scanner": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "version",
+            "executionMode",
+            "executedAt"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "[^\\s]"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "[^\\s]"
+            },
+            "executionMode": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "[^\\s]"
+            },
+            "executedAt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "[^\\s]"
+            }
+          }
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "assetRef",
+            "commitSha"
+          ],
+          "properties": {
+            "assetRef": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "[^\\s]"
+            },
+            "commitSha": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{7,64}$"
+            },
+            "branch": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "[^\\s]"
+            },
+            "environment": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "[^\\s]"
+            }
+          }
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "totalChecks",
+            "passed",
+            "findingsCount"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "PASS",
+                "WARN",
+                "FAIL"
+              ]
+            },
+            "totalChecks": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "passed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "findingsCount": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "critical",
+                "high",
+                "medium",
+                "low"
+              ],
+              "properties": {
+                "critical": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 200
+                },
+                "high": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 200
+                },
+                "medium": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 200
+                },
+                "low": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 200
+                }
+              }
+            }
+          }
+        },
+        "controlMappings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "framework",
+              "controlId",
+              "relevance"
+            ],
+            "properties": {
+              "framework": {
+                "enum": [
+                  "ISO_27001_2022",
+                  "ISO_42001_2023"
+                ]
+              },
+              "controlId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "[^\\s]"
+              },
+              "relevance": {
+                "enum": [
+                  "DIRECT",
+                  "SUPPORTING"
+                ]
+              }
+            }
+          }
+        },
+        "findings": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "findingId",
+              "severity",
+              "category",
+              "filePath",
+              "description",
+              "recommendation"
+            ],
+            "properties": {
+              "findingId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "[^\\s]"
+              },
+              "severity": {
+                "enum": [
+                  "CRITICAL",
+                  "HIGH",
+                  "MEDIUM",
+                  "LOW",
+                  "INFO"
+                ]
+              },
+              "category": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "[^\\s]"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "[^\\s]"
+              },
+              "filePath": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "[^\\s]"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000000
+              },
+              "recommendation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "[^\\s]"
+              },
+              "cwe": {
+                "type": "string",
+                "maxLength": 4000,
+                "pattern": "^CWE-[0-9]+$"
+              }
+            }
+          }
+        },
+        "evidenceIntegrity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "digestAlgorithm",
+            "reportDigest",
+            "signatureFormat",
+            "keyId",
+            "signature"
+          ],
+          "properties": {
+            "digestAlgorithm": {
+              "const": "SHA-256"
+            },
+            "reportDigest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "signatureFormat": {
+              "const": "ed25519-jcs-v1"
+            },
+            "keyId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "[^\\s]"
+            },
+            "signature": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9+/]{85}[AQgw]==$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

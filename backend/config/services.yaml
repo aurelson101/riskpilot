@@ -15,6 +15,7 @@ parameters:
     document_s3_region: 'eu-west-1'
     oidc_diagnostic_issuers: '[]'
     ai_self_hosted_endpoints: '[]'
+    external_evidence_empty: '{}'
 
 services:
     # default configuration for services in *this* file

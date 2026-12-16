@@ -13,6 +13,10 @@ export const messages = {
     fr: "Confirmer l’action",
     en: "Confirm action",
   },
+  "confirmation.approveExternalEvidence": {
+    fr: "Approuver la preuve externe « {name} » ?",
+    en: "Approve the external evidence “{name}”?",
+  },
   "confirmation.archiveRisk": {
     fr: "Archiver « {name} » ?",
     en: "Archive “{name}”?",
