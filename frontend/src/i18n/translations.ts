@@ -2382,6 +2382,8 @@ const pairs: Array<[fr: string, en: string]> = [
     "Workshop complete: save it, then have it validated.",
   ],
   ["Voir les plans", "View action plans"],
+  ["Ouvrir le registre des risques", "Open the risk register"],
+  ["Progression de la mise en route", "Setup progress"],
   [
     "Aucune exigence évaluée : complétez l’évaluation pour obtenir les priorités de remédiation.",
     "No requirements assessed: complete the assessment to obtain remediation priorities.",

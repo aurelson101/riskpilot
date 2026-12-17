@@ -591,6 +591,7 @@ export function DecisionWorkspacePage() {
                 <Button
                   color="inherit"
                   size="small"
+                  aria-label="Télécharger JSON"
                   startIcon={<DownloadOutlined />}
                   disabled={downloadReport.isPending}
                   onClick={() =>
@@ -742,6 +743,7 @@ export function DecisionWorkspacePage() {
                   item.details.approved === true &&
                   canContribute && (
                     <Button
+                      aria-label="Générer le rapport"
                       startIcon={<PlayArrowOutlined />}
                       disabled={runReport.isPending}
                       onClick={() => runReport.mutate(item.id)}
