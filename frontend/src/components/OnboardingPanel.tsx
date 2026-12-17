@@ -97,6 +97,7 @@ export function OnboardingPanel() {
           </Stack>
         </Stack>
         <LinearProgress
+          aria-label="Progression de la mise en route"
           variant="determinate"
           value={(data.done / data.total) * 100}
           sx={{ my: 1.5, height: 8, borderRadius: 4 }}

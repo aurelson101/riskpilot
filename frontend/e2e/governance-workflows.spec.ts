@@ -23,7 +23,7 @@ test("le plan d’action guide la saisie et conserve les détails secondaires", 
   await authenticate(page, request);
   await page.goto("/actions", { waitUntil: "networkidle" });
   await page
-    .getByRole("button", { name: /Créer une action|Create action/ })
+    .getByRole("button", { name: /Créer une action|Create an action/ })
     .click();
 
   const dialog = page.getByRole("dialog");
@@ -48,15 +48,17 @@ test("les vues NIS2 et EBIOS rendent les priorités et étapes explicites", asyn
   await authenticate(page, request);
   await page.goto("/nis2", { waitUntil: "networkidle" });
   await expect(
-    page.getByRole("heading", { name: /Conformité NIS2|NIS2 compliance/ }),
+    page
+      .getByRole("main")
+      .getByRole("heading", { name: /Conformité NIS2|NIS2 compliance/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /Voir les plans|View plans/ }),
+    page.getByRole("link", { name: /Voir les plans|View action plans/ }),
   ).toBeVisible();
 
   await page.goto("/ebios", { waitUntil: "networkidle" });
   await expect(
-    page.getByRole("heading", { name: /EBIOS Risk Manager/ }),
+    page.getByRole("main").getByRole("heading", { name: /EBIOS Risk Manager/ }),
   ).toBeVisible();
   await expect(
     page.getByText(

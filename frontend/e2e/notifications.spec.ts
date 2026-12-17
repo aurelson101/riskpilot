@@ -70,18 +70,22 @@ test("notifications : pagination, clavier, lecture groupée et petits écrans", 
     }
   });
   await page.goto("/notifications");
-  await expect(page.getByText("Alerte 1", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^(Alerte|Alert) 1$/)).toBeVisible();
   const firstCard = page
     .locator(".MuiCard-root")
-    .filter({ has: page.getByText("Alerte 1", { exact: true }) });
+    .filter({ has: page.getByText(/^(Alerte|Alert) 1$/) });
   await expect(firstCard.getByRole("link")).toHaveCount(0);
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBeTruthy();
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+          ),
+        { message: `Notification viewport at ${width}px` },
+      )
+      .toBeLessThanOrEqual(0);
     await page.screenshot({
       path: testInfo.outputPath(`notifications-${width}.png`),
     });
@@ -93,9 +97,9 @@ test("notifications : pagination, clavier, lecture groupée et petits écrans", 
   await page.keyboard.press("Enter");
   await expect(firstCard.getByText(/^Nouveau$|^New$/)).toHaveCount(0);
   await page.getByRole("button", { name: /^Suivant$|^Next$/ }).click();
-  await expect(page.getByText("Alerte 26", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^(Alerte|Alert) 26$/)).toBeVisible();
   await page.getByLabel(/Non lues uniquement|Unread only/).check();
-  await expect(page.getByText("Alerte 2", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^(Alerte|Alert) 2$/)).toBeVisible();
   await page
     .getByRole("button", { name: /^Tout marquer comme lu$|^Mark all as read$/ })
     .click();
