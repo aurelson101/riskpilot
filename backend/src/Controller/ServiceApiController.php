@@ -47,8 +47,10 @@ final readonly class ServiceApiController
         AuditTrail $audit,
         #[Autowire('%kernel.environment%')] string $environment,
         #[Autowire('%env(json:default:external_evidence_empty:EXTERNAL_EVIDENCE_BINDINGS)%')] array $bindings,
+        #[Autowire('%env(bool:EXTERNAL_EVIDENCE_PRODUCTION_ENABLED)%')] bool $productionEnabled,
     ): JsonResponse {
-        if (!in_array($environment, ['dev', 'test'], true) || [] === $bindings) {
+        $allowedEnvironment = in_array($environment, ['dev', 'test'], true) || ('prod' === $environment && $productionEnabled);
+        if (!$allowedEnvironment || [] === $bindings) {
             return $this->error($request, 'NOT_FOUND', 'Pilote indisponible.', 404);
         }
         $access = $this->access($request, 'workspace:evidence:submit');

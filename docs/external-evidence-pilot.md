@@ -16,6 +16,12 @@ Envoyez une enveloppe JSON à `POST /api/v1/service/analyses/{id}/evidence` avec
 
 Le dépôt renvoie `201`, le renvoi à l’identique `200` avec le même identifiant et l’état actuel, puis une requête signée différente réutilisant la même clé renvoie `409`. Dans **Analyses et capitalisation**, sélectionnez l’analyse et ouvrez **Examiner la preuve signée**. Un administrateur de l’organisation distinct du responsable de l’analyse peut l’approuver.
 
-Le [schéma local](../backend/tests/Fixtures/external-evidence/schema.json) exige `filePath` et `recommendation` pour chaque constat, conformément au [RFC-001 v1.2.2](https://github.com/aurelson101/riskpilot/issues/1#issuecomment-7764826053). Les [requêtes de test](../backend/tests/Fixtures/external-evidence/requests.json) reprennent les exemples signés de Baran Avisat. La clé publique fournie convient aux tests synthétiques uniquement. Le backend laisse le pilote désactivé sans binding et en environnement de production. Les services de lecture et de prévisualisation dédiés sont hors du flux pilote.
+Le [schéma local](../backend/tests/Fixtures/external-evidence/schema.json) exige `filePath` et `recommendation` pour chaque constat, conformément au [RFC-001 v1.2.2](https://github.com/aurelson101/riskpilot/issues/1#issuecomment-7764826053). Les [requêtes de test](../backend/tests/Fixtures/external-evidence/requests.json) reprennent les exemples signés de Baran Avisat. La clé publique fournie convient aux tests synthétiques uniquement. Les services de lecture et de prévisualisation dédiés sont hors du flux pilote.
 
 Le test HTTP `tests/Controller/ExternalEvidencePilotTest.php` s’exécute avec PHPUnit, une base PostgreSQL de test jetable et des clés JWT de test.
+
+## Activation en production
+
+L’import est désactivé par défaut. Créez une clé API dédiée avec la portée `workspace:evidence:submit`, puis associez son intégration à l’analyse autorisée dans `EXTERNAL_EVIDENCE_BINDINGS`. Configurez la clé publique Ed25519 de production sous l’identifiant déclaré par le signataire. Définissez ensuite `EXTERNAL_EVIDENCE_PRODUCTION_ENABLED=1` dans l’environnement du backend. La preuve reste en attente d’approbation par un administrateur distinct du responsable de l’analyse.
+
+Remettez `EXTERNAL_EVIDENCE_PRODUCTION_ENABLED=0` pour suspendre tous les dépôts en production, ou retirez l’association d’une intégration pour révoquer son accès à l’analyse.

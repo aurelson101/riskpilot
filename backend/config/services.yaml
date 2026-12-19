@@ -16,6 +16,7 @@ parameters:
     oidc_diagnostic_issuers: '[]'
     ai_self_hosted_endpoints: '[]'
     external_evidence_empty: '{}'
+    env(EXTERNAL_EVIDENCE_PRODUCTION_ENABLED): '0'
 
 services:
     # default configuration for services in *this* file
