@@ -11,13 +11,21 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../auth/useAuth";
 import { hasAnyRole } from "../auth/roles";
 import { enumLabel } from "../i18n/enumLabel";
 import { useConfirmation } from "../components/confirmation-context";
+
+const evidencePageSize = 100;
+
 type ExternalArtifact = {
   id: number;
   title: string;
@@ -137,16 +145,28 @@ export function AnalysisWorkspacePage() {
       qc.invalidateQueries({ queryKey: ["risk-analyses"] }),
   });
   const selectedAnalysis = analyses.data?.find((item) => item.id === selected);
-  const evidence = useQuery({
+  const evidence = useInfiniteQuery({
     queryKey: ["analysis-evidence", selected],
     enabled: selected !== null,
-    queryFn: async () =>
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
       (
         await api.get<{ items: ExternalArtifact[] }>(
-          `/analysis-workspace/analyses/${selected}/artifacts?kind=EVIDENCE&limit=100`,
+          `/analysis-workspace/analyses/${selected}/artifacts`,
+          {
+            params: {
+              kind: "EVIDENCE",
+              limit: evidencePageSize,
+              page: pageParam,
+            },
+            signal,
+          },
         )
       ).data.items,
+    getNextPageParam: (lastPage, _pages, page) =>
+      lastPage.length === evidencePageSize ? page + 1 : undefined,
   });
+  const evidenceItems = evidence.data?.pages.flat() ?? [];
   const approveEvidence = useMutation({
     mutationFn: (id: number) =>
       api.post(`/analysis-workspace/artifacts/${id}/approve`),
@@ -315,7 +335,8 @@ export function AnalysisWorkspacePage() {
             : "Impossible de charger les preuves."}
         </Alert>
       )}
-      {evidence.data?.some((item) => item.payload._external) && (
+      {(evidenceItems.some((item) => item.payload._external) ||
+        evidence.hasNextPage) && (
         <Card>
           <CardContent>
             <Stack spacing={2}>
@@ -324,7 +345,7 @@ export function AnalysisWorkspacePage() {
                   ? "External evidence"
                   : "Preuves externes"}
               </Typography>
-              {evidence.data
+              {evidenceItems
                 .filter((item) => item.payload._external)
                 .map((item) => (
                   <Stack key={item.id} spacing={1}>
@@ -374,6 +395,16 @@ export function AnalysisWorkspacePage() {
                     </details>
                   </Stack>
                 ))}
+              {evidence.hasNextPage && (
+                <Button
+                  disabled={evidence.isFetching}
+                  onClick={() => void evidence.fetchNextPage()}
+                >
+                  {user?.locale === "en"
+                    ? "Load older evidence"
+                    : "Charger les preuves plus anciennes"}
+                </Button>
+              )}
               {approveEvidence.isError && (
                 <Alert severity="error">
                   {user?.locale === "en"
