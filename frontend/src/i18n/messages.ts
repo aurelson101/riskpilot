@@ -17,6 +17,10 @@ export const messages = {
     fr: "Approuver la preuve externe « {name} » ?",
     en: "Approve the external evidence “{name}”?",
   },
+  "confirmation.approveMcpReview": {
+    fr: "Approuver le contrôle MCP « {name} » ?",
+    en: "Approve the MCP check “{name}”?",
+  },
   "confirmation.archiveRisk": {
     fr: "Archiver « {name} » ?",
     en: "Archive “{name}”?",
