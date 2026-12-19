@@ -34,6 +34,7 @@ it("keeps older external evidence reachable when the first page contains only ma
     title: "Older signed evidence",
     status: "PENDING_REVIEW",
     ownerId: 1,
+    idempotencyKey: "external-evidence:fixture",
     payload: { _external: { digest: "synthetic" } },
   };
   const artifactsUrl = "/analysis-workspace/analyses/1/artifacts";

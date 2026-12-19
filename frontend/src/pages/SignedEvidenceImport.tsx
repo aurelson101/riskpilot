@@ -29,7 +29,7 @@ export function SignedEvidenceImport({
   const [receipt, setReceipt] = useState<{ id: number; replay: boolean }>();
   const title = english
     ? "Import signed evidence"
-    : "Importer une preuve signée";
+    : "Déposer une preuve signée";
 
   function close() {
     setOpen(false);
@@ -173,7 +173,7 @@ export function SignedEvidenceImport({
               {english ? "Cancel" : "Annuler"}
             </Button>
             <Button type="submit" variant="contained" disabled={pending}>
-              {english ? "Import" : "Importer"}
+              {english ? "Import" : "Déposer"}
             </Button>
           </DialogActions>
         </form>

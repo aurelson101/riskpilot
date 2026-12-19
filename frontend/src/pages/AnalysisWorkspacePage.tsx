@@ -23,7 +23,9 @@ import { useAuth } from "../auth/useAuth";
 import { hasAnyRole } from "../auth/roles";
 import { enumLabel } from "../i18n/enumLabel";
 import { useConfirmation } from "../components/confirmation-context";
+import { McpConfigReview } from "./McpConfigReview";
 import { SignedEvidenceImport } from "./SignedEvidenceImport";
+import { mcpReviewSource } from "./mcpConfigCheck";
 
 const evidencePageSize = 100;
 
@@ -32,11 +34,20 @@ type ExternalArtifact = {
   title: string;
   status: string;
   ownerId: number;
+  idempotencyKey: string;
   payload: {
     _external?: { digest: string };
     evidenceIntegrity?: { keyId: string };
+    source?: string;
+    summary?: string;
   };
 };
+function isSignedEvidence(item: ExternalArtifact) {
+  return (
+    item.idempotencyKey?.startsWith("external-evidence:") &&
+    Boolean(item.payload._external)
+  );
+}
 type Analysis = {
   id: number;
   key: string;
@@ -169,7 +180,9 @@ export function AnalysisWorkspacePage() {
     getNextPageParam: (lastPage, _pages, page) =>
       lastPage.length === evidencePageSize ? page + 1 : undefined,
   });
-  const evidenceItems = evidence.data?.pages.flat() ?? [];
+  const evidenceItems = (evidence.data?.pages.flat() ?? []).filter(
+    (item) => isSignedEvidence(item) || item.payload.source === mcpReviewSource,
+  );
   const approveEvidence = useMutation({
     mutationFn: (id: number) =>
       api.post(`/analysis-workspace/artifacts/${id}/approve`),
@@ -339,78 +352,100 @@ export function AnalysisWorkspacePage() {
         </Alert>
       )}
       {((selectedAnalysis && canImportEvidence) ||
-        evidenceItems.some((item) => item.payload._external) ||
+        evidenceItems.length > 0 ||
         evidence.hasNextPage) && (
         <Card>
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6">
                 {user?.locale === "en"
-                  ? "External evidence"
-                  : "Preuves externes"}
+                  ? "Evidence and MCP checks"
+                  : "Preuves et contrôles MCP"}
               </Typography>
               {selectedAnalysis && canImportEvidence && (
-                <SignedEvidenceImport
+                <Stack
+                  direction={{ xs: "column", sm: "row" }}
+                  spacing={1}
                   key={selectedAnalysis.id}
-                  analysisId={selectedAnalysis.id}
-                  english={user?.locale === "en"}
-                  onImported={() =>
-                    void qc.invalidateQueries({
-                      queryKey: ["analysis-evidence", selectedAnalysis.id],
-                    })
-                  }
-                />
+                >
+                  <SignedEvidenceImport
+                    analysisId={selectedAnalysis.id}
+                    english={user?.locale === "en"}
+                    onImported={() =>
+                      void qc.invalidateQueries({
+                        queryKey: ["analysis-evidence", selectedAnalysis.id],
+                      })
+                    }
+                  />
+                  <McpConfigReview
+                    analysisId={selectedAnalysis.id}
+                    english={user?.locale === "en"}
+                    onSaved={() =>
+                      void qc.invalidateQueries({
+                        queryKey: ["analysis-evidence", selectedAnalysis.id],
+                      })
+                    }
+                  />
+                </Stack>
               )}
-              {evidenceItems
-                .filter((item) => item.payload._external)
-                .map((item) => (
-                  <Stack key={item.id} spacing={1}>
-                    <Typography fontWeight={650}>
-                      {item.title} ·{" "}
-                      {item.status === "PENDING_REVIEW"
+              {evidenceItems.map((item) => (
+                <Stack key={item.id} spacing={1}>
+                  <Typography fontWeight={650}>
+                    {item.title} ·{" "}
+                    {item.status === "PENDING_REVIEW"
+                      ? user?.locale === "en"
+                        ? "Pending review"
+                        : "En attente de revue"
+                      : enumLabel(item.status)}
+                  </Typography>
+                  <details>
+                    <summary>
+                      {isSignedEvidence(item)
                         ? user?.locale === "en"
-                          ? "Pending review"
-                          : "En attente de revue"
-                        : enumLabel(item.status)}
-                    </Typography>
-                    <details>
-                      <summary>
-                        {user?.locale === "en"
                           ? "Review signed evidence"
-                          : "Examiner la preuve signée"}
-                      </summary>
-                      <pre
-                        style={{
-                          whiteSpace: "pre-wrap",
-                          overflowWrap: "anywhere",
-                        }}
-                      >
-                        {JSON.stringify(item.payload, null, 2)}
-                      </pre>
-                      {canApprove &&
-                        item.status === "PENDING_REVIEW" &&
-                        item.ownerId !== user?.id && (
-                          <Button
-                            disabled={approveEvidence.isPending}
-                            onClick={async () => {
-                              if (
-                                await confirm({
-                                  message:
-                                    "confirmation.approveExternalEvidence",
-                                  values: { name: item.title },
-                                })
-                              )
-                                approveEvidence.mutate(item.id);
-                            }}
-                          >
-                            {user?.locale === "en"
-                              ? "Approve evidence"
-                              : "Approuver la preuve"}
-                          </Button>
-                        )}
-                    </details>
-                  </Stack>
-                ))}
+                          : "Examiner la preuve signée"
+                        : user?.locale === "en"
+                          ? "View MCP check"
+                          : "Consulter le contrôle MCP"}
+                    </summary>
+                    <pre
+                      style={{
+                        whiteSpace: "pre-wrap",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {isSignedEvidence(item)
+                        ? JSON.stringify(item.payload, null, 2)
+                        : typeof item.payload.summary === "string"
+                          ? item.payload.summary
+                          : ""}
+                    </pre>
+                    {canApprove &&
+                      item.status ===
+                        (isSignedEvidence(item) ? "PENDING_REVIEW" : "DRAFT") &&
+                      item.ownerId !== user?.id && (
+                        <Button
+                          disabled={approveEvidence.isPending}
+                          onClick={async () => {
+                            if (
+                              await confirm({
+                                message: isSignedEvidence(item)
+                                  ? "confirmation.approveExternalEvidence"
+                                  : "confirmation.approveMcpReview",
+                                values: { name: item.title },
+                              })
+                            )
+                              approveEvidence.mutate(item.id);
+                          }}
+                        >
+                          {user?.locale === "en"
+                            ? "Approve evidence"
+                            : "Approuver la preuve"}
+                        </Button>
+                      )}
+                  </details>
+                </Stack>
+              ))}
               {evidence.hasNextPage && (
                 <Button
                   disabled={evidence.isFetching}
