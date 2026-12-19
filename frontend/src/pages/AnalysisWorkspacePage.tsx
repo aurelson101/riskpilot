@@ -23,6 +23,7 @@ import { useAuth } from "../auth/useAuth";
 import { hasAnyRole } from "../auth/roles";
 import { enumLabel } from "../i18n/enumLabel";
 import { useConfirmation } from "../components/confirmation-context";
+import { SignedEvidenceImport } from "./SignedEvidenceImport";
 
 const evidencePageSize = 100;
 
@@ -145,6 +146,8 @@ export function AnalysisWorkspacePage() {
       qc.invalidateQueries({ queryKey: ["risk-analyses"] }),
   });
   const selectedAnalysis = analyses.data?.find((item) => item.id === selected);
+  const canImportEvidence =
+    canManage && import.meta.env.VITE_DEMO_MODE !== "true";
   const evidence = useInfiniteQuery({
     queryKey: ["analysis-evidence", selected],
     enabled: selected !== null,
@@ -335,7 +338,8 @@ export function AnalysisWorkspacePage() {
             : "Impossible de charger les preuves."}
         </Alert>
       )}
-      {(evidenceItems.some((item) => item.payload._external) ||
+      {((selectedAnalysis && canImportEvidence) ||
+        evidenceItems.some((item) => item.payload._external) ||
         evidence.hasNextPage) && (
         <Card>
           <CardContent>
@@ -345,6 +349,18 @@ export function AnalysisWorkspacePage() {
                   ? "External evidence"
                   : "Preuves externes"}
               </Typography>
+              {selectedAnalysis && canImportEvidence && (
+                <SignedEvidenceImport
+                  key={selectedAnalysis.id}
+                  analysisId={selectedAnalysis.id}
+                  english={user?.locale === "en"}
+                  onImported={() =>
+                    void qc.invalidateQueries({
+                      queryKey: ["analysis-evidence", selectedAnalysis.id],
+                    })
+                  }
+                />
+              )}
               {evidenceItems
                 .filter((item) => item.payload._external)
                 .map((item) => (
