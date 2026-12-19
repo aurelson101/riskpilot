@@ -9,6 +9,7 @@ import {
   TextField,
 } from "@mui/material";
 import { useId, useState, type FormEvent } from "react";
+import { api } from "../api/client";
 
 const maxEvidenceBytes = 256 * 1024;
 
@@ -57,8 +58,9 @@ export function SignedEvidenceImport({
     keyInput.value = "";
     setPending(true);
     try {
+      const base = (api.defaults.baseURL ?? "/api").replace(/\/+$/, "");
       const response = await fetch(
-        `/api/v1/service/analyses/${analysisId}/evidence`,
+        `${base}/v1/service/analyses/${analysisId}/evidence`,
         {
           method: "POST",
           credentials: "omit",

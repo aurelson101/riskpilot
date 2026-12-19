@@ -1,8 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { api } from "../api/client";
 import { SignedEvidenceImport } from "./SignedEvidenceImport";
 
 it("sends the original file to the selected analysis and confirms a replay", async () => {
+  const previousBase = api.defaults.baseURL;
+  api.defaults.baseURL = "https://api.example.test/riskpilot/";
   const fetchMock = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(
@@ -30,7 +33,7 @@ it("sends the original file to the selected analysis and confirms a replay", asy
       await screen.findByText("Evidence #7 already exists."),
     ).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/v1/service/analyses/42/evidence",
+      "https://api.example.test/riskpilot/v1/service/analyses/42/evidence",
       expect.objectContaining({
         method: "POST",
         credentials: "omit",
@@ -45,6 +48,7 @@ it("sends the original file to the selected analysis and confirms a replay", asy
     expect(keyInput).toHaveValue("");
     expect(onImported).toHaveBeenCalledOnce();
   } finally {
+    api.defaults.baseURL = previousBase;
     fetchMock.mockRestore();
   }
 });
