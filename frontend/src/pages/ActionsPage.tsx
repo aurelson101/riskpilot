@@ -587,7 +587,12 @@ function ActionRegister({
           </ToggleButtonGroup>
         </Stack>
         {canManage && (!riskId || selectedRisk) && (
-          <Button variant="contained" startIcon={<Add />} onClick={openCreate}>
+          <Button
+            aria-label="Créer une action"
+            variant="contained"
+            startIcon={<Add />}
+            onClick={openCreate}
+          >
             Créer une action
           </Button>
         )}

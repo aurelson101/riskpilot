@@ -201,7 +201,6 @@ export interface Indicator {
   createdAt: string;
 }
 
-
 export interface Framework {
   id: number;
   name: string;

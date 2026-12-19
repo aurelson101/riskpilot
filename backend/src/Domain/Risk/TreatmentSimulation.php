@@ -19,7 +19,7 @@ final readonly class TreatmentSimulation
 
     /**
      * @param list<array{id: int, title: string, status: string, currentScore: int, residualScore: int, actions: list<array{id: int, title: string, status: string, reduction: int, cost: float, included: bool}>}> $risks
-     * @param array{lowMax: int, moderateMax: int, highMax: int, criticalMax: int}                                                                                                                                    $thresholds
+     * @param array{lowMax: int, moderateMax: int, highMax: int, criticalMax: int}                                                                                                                                  $thresholds
      *
      * @return array{summary: array<string, mixed>, risks: list<array<string, mixed>>}
      */

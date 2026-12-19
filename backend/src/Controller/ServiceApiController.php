@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Application\AuditTrail;
+use App\Application\ExternalEvidence;
 use App\Entity\ActionPlan;
+use App\Entity\AnalysisArtifact;
 use App\Entity\PlatformIntegration;
+use App\Entity\RiskAnalysis;
 use App\Entity\RiskScenario;
 use App\Entity\SecurityControl;
 use App\Entity\User;
@@ -13,7 +17,9 @@ use App\Repository\ActionPlanRepository;
 use App\Repository\PlatformIntegrationRepository;
 use App\Repository\RiskScenarioRepository;
 use App\Repository\SecurityControlRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -30,6 +36,81 @@ final readonly class ServiceApiController
         private EntityManagerInterface $entityManager,
         private RateLimiterFactoryInterface $serviceApiLimiter,
     ) {
+    }
+
+    /** @param array<int, array<int, array<string, string>>> $bindings */
+    #[Route('/analyses/{id<\d+>}/evidence', methods: ['POST'])]
+    public function submitEvidence(
+        int $id,
+        Request $request,
+        ExternalEvidence $evidence,
+        AuditTrail $audit,
+        #[Autowire('%kernel.environment%')] string $environment,
+        #[Autowire('%env(json:default:external_evidence_empty:EXTERNAL_EVIDENCE_BINDINGS)%')] array $bindings,
+    ): JsonResponse {
+        if (!in_array($environment, ['dev', 'test'], true) || [] === $bindings) {
+            return $this->error($request, 'NOT_FOUND', 'Pilote indisponible.', 404);
+        }
+        $access = $this->access($request, 'workspace:evidence:submit');
+        if ($access instanceof JsonResponse) {
+            return $access;
+        }
+        $organization = $access->getOrganization();
+        $keys = $bindings[$access->getId()][$id] ?? null;
+        $analysis = is_array($keys) && [] !== $keys
+            ? $this->entityManager->getRepository(RiskAnalysis::class)->findOneBy(['id' => $id, 'organization' => $organization])
+            : null;
+        if (!$analysis instanceof RiskAnalysis || 'ARCHIVED' === $analysis->getStatus()) {
+            return $this->error($request, 'NOT_FOUND', 'Analyse introuvable.', 404);
+        }
+        if ('json' !== $request->getContentTypeFormat()) {
+            return $this->error($request, 'UNSUPPORTED_MEDIA_TYPE', 'Un corps JSON est attendu.', 415);
+        }
+        try {
+            $verified = $evidence->verify($request->getContent(), $keys);
+        } catch (\InvalidArgumentException $exception) {
+            $code = $exception->getMessage();
+            $status = match ($code) {
+                'UNTRUSTED_SIGNING_KEY' => 401,
+                'EVIDENCE_TOO_LARGE' => 413,
+                default => 422,
+            };
+
+            return $this->error($request, $code, 'Preuve externe refusée.', $status);
+        }
+
+        return $this->entityManager->wrapInTransaction(function () use ($request, $access, $analysis, $organization, $verified, $audit): JsonResponse {
+            $this->entityManager->refresh($analysis, LockMode::PESSIMISTIC_WRITE);
+            if ('ARCHIVED' === $analysis->getStatus()) {
+                return $this->error($request, 'NOT_FOUND', 'Analyse introuvable.', 404);
+            }
+            // The existing unique index is per organization. The reserved storage key adds the analysis partition.
+            $storageKey = AnalysisArtifact::EXTERNAL_KEY_PREFIX.hash('sha256', $analysis->getId().':EVIDENCE:'.$verified['key']);
+            $artifact = $this->entityManager->getRepository(AnalysisArtifact::class)->findOneBy(['organization' => $organization, 'idempotencyKey' => $storageKey]);
+            $deduplicated = $artifact instanceof AnalysisArtifact;
+            if ($artifact instanceof AnalysisArtifact) {
+                $storedDigest = $artifact->getPayload()['_external']['digest'] ?? '';
+                if (!hash_equals($storedDigest, $verified['digest'])) {
+                    return $this->error($request, 'IDEMPOTENCY_KEY_CONFLICT', 'Cette clé correspond déjà à un autre contenu.', 409);
+                }
+            } else {
+                $artifact = new AnalysisArtifact($organization, $analysis, $analysis->getCreatedBy(), 'EVIDENCE', $verified['title'], $verified['payload'], $storageKey);
+                $artifact->markExternalEvidencePending($verified['key'], $verified['digest'], (int) $access->getId());
+                $this->entityManager->persist($artifact);
+                $this->entityManager->flush();
+                $audit->record($organization, null, 'POST', 'external-evidence', (string) $artifact->getId(), [
+                    'analysisId' => $analysis->getId(),
+                    'serviceIntegrationId' => $access->getId(),
+                    'digest' => $verified['digest'],
+                ], $request->getClientIp(), $request->headers->get('User-Agent'), (string) $request->attributes->get('_service_request_id'));
+            }
+
+            return $this->response($request, [
+                'artifactId' => $artifact->getId(),
+                'status' => $artifact->getStatus(),
+                'deduplicated' => $deduplicated,
+            ], $deduplicated ? 200 : 201);
+        });
     }
 
     #[Route('/status', methods: ['GET'])]

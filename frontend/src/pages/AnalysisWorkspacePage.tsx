@@ -11,12 +11,31 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../auth/useAuth";
 import { hasAnyRole } from "../auth/roles";
 import { enumLabel } from "../i18n/enumLabel";
+import { useConfirmation } from "../components/confirmation-context";
+
+const evidencePageSize = 100;
+
+type ExternalArtifact = {
+  id: number;
+  title: string;
+  status: string;
+  ownerId: number;
+  payload: {
+    _external?: { digest: string };
+    evidenceIntegrity?: { keyId: string };
+  };
+};
 type Analysis = {
   id: number;
   key: string;
@@ -48,6 +67,7 @@ const artifactKinds = [
 ];
 export function AnalysisWorkspacePage() {
   const { user } = useAuth();
+  const confirm = useConfirmation();
   const canManage = hasAnyRole(user?.roles, [
     "ROLE_SUPER_ADMIN",
     "ROLE_ADMIN",
@@ -125,6 +145,33 @@ export function AnalysisWorkspacePage() {
       qc.invalidateQueries({ queryKey: ["risk-analyses"] }),
   });
   const selectedAnalysis = analyses.data?.find((item) => item.id === selected);
+  const evidence = useInfiniteQuery({
+    queryKey: ["analysis-evidence", selected],
+    enabled: selected !== null,
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      (
+        await api.get<{ items: ExternalArtifact[] }>(
+          `/analysis-workspace/analyses/${selected}/artifacts`,
+          {
+            params: {
+              kind: "EVIDENCE",
+              limit: evidencePageSize,
+              page: pageParam,
+            },
+            signal,
+          },
+        )
+      ).data.items,
+    getNextPageParam: (lastPage, _pages, page) =>
+      lastPage.length === evidencePageSize ? page + 1 : undefined,
+  });
+  const evidenceItems = evidence.data?.pages.flat() ?? [];
+  const approveEvidence = useMutation({
+    mutationFn: (id: number) =>
+      api.post(`/analysis-workspace/artifacts/${id}/approve`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["analysis-evidence"] }),
+  });
   const addArtifact = () => {
     setFormError(null);
     add.mutate();
@@ -277,6 +324,94 @@ export function AnalysisWorkspacePage() {
                   <Chip color="success" label="Baseline approuvée" />
                 )}
               </Stack>
+            </Stack>
+          </CardContent>
+        </Card>
+      )}
+      {evidence.isError && (
+        <Alert severity="error">
+          {user?.locale === "en"
+            ? "Could not load evidence."
+            : "Impossible de charger les preuves."}
+        </Alert>
+      )}
+      {(evidenceItems.some((item) => item.payload._external) ||
+        evidence.hasNextPage) && (
+        <Card>
+          <CardContent>
+            <Stack spacing={2}>
+              <Typography variant="h6">
+                {user?.locale === "en"
+                  ? "External evidence"
+                  : "Preuves externes"}
+              </Typography>
+              {evidenceItems
+                .filter((item) => item.payload._external)
+                .map((item) => (
+                  <Stack key={item.id} spacing={1}>
+                    <Typography fontWeight={650}>
+                      {item.title} ·{" "}
+                      {item.status === "PENDING_REVIEW"
+                        ? user?.locale === "en"
+                          ? "Pending review"
+                          : "En attente de revue"
+                        : enumLabel(item.status)}
+                    </Typography>
+                    <details>
+                      <summary>
+                        {user?.locale === "en"
+                          ? "Review signed evidence"
+                          : "Examiner la preuve signée"}
+                      </summary>
+                      <pre
+                        style={{
+                          whiteSpace: "pre-wrap",
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {JSON.stringify(item.payload, null, 2)}
+                      </pre>
+                      {canApprove &&
+                        item.status === "PENDING_REVIEW" &&
+                        item.ownerId !== user?.id && (
+                          <Button
+                            disabled={approveEvidence.isPending}
+                            onClick={async () => {
+                              if (
+                                await confirm({
+                                  message:
+                                    "confirmation.approveExternalEvidence",
+                                  values: { name: item.title },
+                                })
+                              )
+                                approveEvidence.mutate(item.id);
+                            }}
+                          >
+                            {user?.locale === "en"
+                              ? "Approve evidence"
+                              : "Approuver la preuve"}
+                          </Button>
+                        )}
+                    </details>
+                  </Stack>
+                ))}
+              {evidence.hasNextPage && (
+                <Button
+                  disabled={evidence.isFetching}
+                  onClick={() => void evidence.fetchNextPage()}
+                >
+                  {user?.locale === "en"
+                    ? "Load older evidence"
+                    : "Charger les preuves plus anciennes"}
+                </Button>
+              )}
+              {approveEvidence.isError && (
+                <Alert severity="error">
+                  {user?.locale === "en"
+                    ? "Approval failed."
+                    : "L’approbation a échoué."}
+                </Alert>
+              )}
             </Stack>
           </CardContent>
         </Card>

@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type {
-  RiskScenarioTemplate,
-  Threat,
-  Vulnerability,
-} from "../api/types";
+import type { RiskScenarioTemplate, Threat, Vulnerability } from "../api/types";
 import { scenarioToFormPatch } from "./riskLibrary";
 
 const template: RiskScenarioTemplate = {
@@ -67,8 +63,8 @@ describe("scenarioToFormPatch", () => {
   });
 
   it("leaves the threat empty when the organization has no matching one", () => {
-    expect(scenarioToFormPatch(template, [threat(8, "Autre")], []).threatId).toBe(
-      "",
-    );
+    expect(
+      scenarioToFormPatch(template, [threat(8, "Autre")], []).threatId,
+    ).toBe("");
   });
 });

@@ -138,7 +138,9 @@ export function RequirementMappingsPanel() {
         coveragePercent: form.coveragePercent,
         inheritEvidence: form.inheritEvidence,
         rationale: form.rationale.trim() || null,
-        ...(form.relationType !== "UNSPECIFIED" && { relationType: form.relationType }),
+        ...(form.relationType !== "UNSPECIFIED" && {
+          relationType: form.relationType,
+        }),
       }),
     onSuccess: async () => {
       await refreshMappings();
@@ -148,7 +150,8 @@ export function RequirementMappingsPanel() {
   });
   const approveMapping = useMutation({
     mutationFn: (id: number) =>
-      api.post(`/requirement-mappings/${id}/approve`,
+      api.post(
+        `/requirement-mappings/${id}/approve`,
         reviewTypes[id] ? { relationType: reviewTypes[id] } : undefined,
       ),
     onSuccess: refreshMappings,
@@ -276,7 +279,10 @@ export function RequirementMappingsPanel() {
           )}
           {approveMapping.isError && (
             <Alert severity="error" onClose={() => approveMapping.reset()}>
-              {responseMessage(approveMapping.error, english ? "Approval failed." : "Échec de la validation.")}
+              {responseMessage(
+                approveMapping.error,
+                english ? "Approval failed." : "Échec de la validation.",
+              )}
             </Alert>
           )}
           {mappings.isPending && (
@@ -345,43 +351,78 @@ export function RequirementMappingsPanel() {
                             : "de couverture estimée"
                         }`}
                       />
-                      <Chip size="small" label={relationLabels[mapping.relationType ?? "UNSPECIFIED"][english ? 1 : 0]} />
                       <Chip
                         size="small"
-                        label={mapping.reviewedAt
-                          ? (english ? "Approved" : "Validée")
-                          : (english ? "Awaiting review" : "À valider")}
+                        label={
+                          relationLabels[mapping.relationType ?? "UNSPECIFIED"][
+                            english ? 1 : 0
+                          ]
+                        }
                       />
-                      {canManage && !mapping.reviewedAt && mapping.createdBy && user?.id !== mapping.createdBy.id && (
-                        <>
-                          {(mapping.relationType ?? "UNSPECIFIED") === "UNSPECIFIED" && (
-                            <TextField
-                              select
+                      <Chip
+                        size="small"
+                        label={
+                          mapping.reviewedAt
+                            ? english
+                              ? "Approved"
+                              : "Validée"
+                            : english
+                              ? "Awaiting review"
+                              : "À valider"
+                        }
+                      />
+                      {canManage &&
+                        !mapping.reviewedAt &&
+                        mapping.createdBy &&
+                        user?.id !== mapping.createdBy.id && (
+                          <>
+                            {(mapping.relationType ?? "UNSPECIFIED") ===
+                              "UNSPECIFIED" && (
+                              <TextField
+                                select
+                                size="small"
+                                label={
+                                  english
+                                    ? "Review relationship type"
+                                    : "Type à valider"
+                                }
+                                value={reviewTypes[mapping.id] ?? ""}
+                                disabled={approveMapping.isPending}
+                                SelectProps={{ native: true }}
+                                InputLabelProps={{ shrink: true }}
+                                onChange={(event) =>
+                                  setReviewTypes((current) => ({
+                                    ...current,
+                                    [mapping.id]: event.target.value,
+                                  }))
+                                }
+                              >
+                                <option value="">
+                                  {english ? "Choose…" : "Choisir…"}
+                                </option>
+                                {Object.entries(relationLabels)
+                                  .filter(([type]) => type !== "UNSPECIFIED")
+                                  .map(([type, labels]) => (
+                                    <option key={type} value={type}>
+                                      {labels[english ? 1 : 0]}
+                                    </option>
+                                  ))}
+                              </TextField>
+                            )}
+                            <Button
                               size="small"
-                              label={english ? "Review relationship type" : "Type à valider"}
-                              value={reviewTypes[mapping.id] ?? ""}
-                              disabled={approveMapping.isPending}
-                              SelectProps={{ native: true }}
-                              InputLabelProps={{ shrink: true }}
-                              onChange={(event) =>
-                                setReviewTypes((current) => ({ ...current, [mapping.id]: event.target.value }))
+                              disabled={
+                                approveMapping.isPending ||
+                                ((mapping.relationType ?? "UNSPECIFIED") ===
+                                  "UNSPECIFIED" &&
+                                  !reviewTypes[mapping.id])
                               }
+                              onClick={() => approveMapping.mutate(mapping.id)}
                             >
-                              <option value="">{english ? "Choose…" : "Choisir…"}</option>
-                              {Object.entries(relationLabels)
-                                .filter(([type]) => type !== "UNSPECIFIED")
-                                .map(([type, labels]) => <option key={type} value={type}>{labels[english ? 1 : 0]}</option>)}
-                            </TextField>
-                          )}
-                          <Button
-                            size="small"
-                            disabled={approveMapping.isPending || ((mapping.relationType ?? "UNSPECIFIED") === "UNSPECIFIED" && !reviewTypes[mapping.id])}
-                            onClick={() => approveMapping.mutate(mapping.id)}
-                          >
-                            {english ? "Approve" : "Valider"}
-                          </Button>
-                        </>
-                      )}
+                              {english ? "Approve" : "Valider"}
+                            </Button>
+                          </>
+                        )}
                       {mapping.inheritEvidence && mapping.reviewedAt && (
                         <Chip
                           size="small"
@@ -424,11 +465,21 @@ export function RequirementMappingsPanel() {
                   </Stack>
                   <Typography variant="caption" color="text.secondary">
                     {mapping.provenance === "STARTER_CATALOG"
-                      ? (english ? "Starter catalogue" : "Catalogue de départ")
-                      : (english ? "Manual" : "Manuelle")}
-                    {mapping.reviewedBy && mapping.reviewedAt &&
-                      (" · " + (english ? "Approved by " : "Validée par ") + mapping.reviewedBy.name
-                        + " · " + new Date(mapping.reviewedAt).toLocaleDateString(english ? "en" : "fr"))}
+                      ? english
+                        ? "Starter catalogue"
+                        : "Catalogue de départ"
+                      : english
+                        ? "Manual"
+                        : "Manuelle"}
+                    {mapping.reviewedBy &&
+                      mapping.reviewedAt &&
+                      " · " +
+                        (english ? "Approved by " : "Validée par ") +
+                        mapping.reviewedBy.name +
+                        " · " +
+                        new Date(mapping.reviewedAt).toLocaleDateString(
+                          english ? "en" : "fr",
+                        )}
                   </Typography>
                   {mapping.rationale && (
                     <Typography variant="body2">{mapping.rationale}</Typography>
@@ -656,11 +707,16 @@ export function RequirementMappingsPanel() {
                 disabled={formPending}
                 SelectProps={{ native: true }}
                 onChange={(event) =>
-                  setForm((current) => ({ ...current, relationType: event.target.value }))
+                  setForm((current) => ({
+                    ...current,
+                    relationType: event.target.value,
+                  }))
                 }
               >
                 {Object.entries(relationLabels).map(([type, labels]) => (
-                  <option key={type} value={type}>{labels[english ? 1 : 0]}</option>
+                  <option key={type} value={type}>
+                    {labels[english ? 1 : 0]}
+                  </option>
                 ))}
               </TextField>
               <TextField

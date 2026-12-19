@@ -95,6 +95,9 @@ const initial: Form = {
 };
 const scopes = [
   ["risks:read", "Lire les risques"],
+  ...(import.meta.env.DEV
+    ? [["workspace:evidence:submit", "Déposer des preuves externes"] as const]
+    : []),
   ["controls:read", "Lire les mesures de sécurité"],
   ["actions:read", "Lire les plans d’action"],
 ] as const;

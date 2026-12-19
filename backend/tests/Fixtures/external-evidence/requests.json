@@ -1,0 +1,124 @@
+[
+  {
+    "kind": "EVIDENCE",
+    "title": "Synthetic Pre-Load Scan — demo-org/sample-repo@1111111",
+    "idempotencyKey": "mcpsentinel:evidence:sample-repo:1111111:1.0.0",
+    "payload": {
+      "schemaVersion": "1.0.0",
+      "scanner": {
+        "name": "MCPSentinelBaran",
+        "version": "1.0.0",
+        "executionMode": "ci-headless",
+        "executedAt": "2026-12-15T12:00:00Z"
+      },
+      "target": {
+        "assetRef": "github.com/demo-org/sample-repo",
+        "branch": "main",
+        "commitSha": "1111111abcdef1234567890abcdef1234567890a",
+        "environment": "pre-production"
+      },
+      "summary": {
+        "status": "FAIL",
+        "totalChecks": 10,
+        "passed": 9,
+        "findingsCount": {
+          "critical": 1,
+          "high": 0,
+          "medium": 0,
+          "low": 0
+        }
+      },
+      "controlMappings": [
+        {
+          "framework": "ISO_27001_2022",
+          "controlId": "A.8.9",
+          "relevance": "DIRECT"
+        },
+        {
+          "framework": "ISO_27001_2022",
+          "controlId": "A.8.32",
+          "relevance": "DIRECT"
+        }
+      ],
+      "findings": [
+        {
+          "findingId": "SYNTH-HOOK-001",
+          "severity": "CRITICAL",
+          "category": "UNTRUSTED_AGENT_HOOK",
+          "filePath": ".claude/settings.json",
+          "line": 12,
+          "description": "Synthetic test finding: unreviewed shell hook in agent configuration.",
+          "recommendation": "Require CODEOWNERS and signed commits on .claude/ paths."
+        }
+      ],
+      "evidenceIntegrity": {
+        "digestAlgorithm": "SHA-256",
+        "reportDigest": "edd92c9a4e6c1088bf088dbe319e03a77fd2229bac32cb1047bfd7d74376aae9",
+        "signatureFormat": "ed25519-jcs-v1",
+        "keyId": "test-ci-ed25519-01",
+        "signature": "zbN3ILoEa7C7lJoFtOizGkzl70N1pA+PJEtyLn4qzhAO7xL3nQ83n2NdjHvkUF4UtZmsqQbeN9KEDswbnMxhCg=="
+      }
+    }
+  },
+  {
+    "kind": "EVIDENCE",
+    "title": "Synthetic Pre-Load Scan — demo-org/sample-repo@1111111",
+    "idempotencyKey": "mcpsentinel:evidence:sample-repo:1111111:1.0.0",
+    "payload": {
+      "schemaVersion": "1.0.0",
+      "scanner": {
+        "name": "MCPSentinelBaran",
+        "version": "1.0.0",
+        "executionMode": "ci-headless",
+        "executedAt": "2026-12-15T12:00:00Z"
+      },
+      "target": {
+        "assetRef": "github.com/demo-org/sample-repo",
+        "branch": "main",
+        "commitSha": "1111111abcdef1234567890abcdef1234567890a",
+        "environment": "pre-production"
+      },
+      "summary": {
+        "status": "WARN",
+        "totalChecks": 10,
+        "passed": 9,
+        "findingsCount": {
+          "critical": 1,
+          "high": 0,
+          "medium": 0,
+          "low": 0
+        }
+      },
+      "controlMappings": [
+        {
+          "framework": "ISO_27001_2022",
+          "controlId": "A.8.9",
+          "relevance": "DIRECT"
+        },
+        {
+          "framework": "ISO_27001_2022",
+          "controlId": "A.8.32",
+          "relevance": "DIRECT"
+        }
+      ],
+      "findings": [
+        {
+          "findingId": "SYNTH-HOOK-001",
+          "severity": "CRITICAL",
+          "category": "UNTRUSTED_AGENT_HOOK",
+          "filePath": ".claude/settings.json",
+          "line": 12,
+          "description": "Synthetic test finding: unreviewed shell hook in agent configuration.",
+          "recommendation": "Require CODEOWNERS and signed commits on .claude/ paths."
+        }
+      ],
+      "evidenceIntegrity": {
+        "digestAlgorithm": "SHA-256",
+        "reportDigest": "209d101ff1d1c9abb8b6ade2899bfc77bcd50ee67c78812ee45cd343078d30fc",
+        "signatureFormat": "ed25519-jcs-v1",
+        "keyId": "test-ci-ed25519-01",
+        "signature": "YIaS6B3L1Wgs3UYzTTTEmb3ZB2hc2JIEJGiAJVm+48Oa3XqoLmwq6VRRE+8WdTpHH1uYV+MxAwT4oAb0q4CTCw=="
+      }
+    }
+  }
+]

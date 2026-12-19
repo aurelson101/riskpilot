@@ -13,6 +13,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(columns: ['organization_id', 'kind', 'status'], name: 'idx_artifact_tenant')]
 class AnalysisArtifact
 {
+    public const EXTERNAL_KEY_PREFIX = 'external-evidence:';
     public const KINDS = ['METHOD_STEP', 'EVIDENCE', 'CONTROL_EFFECTIVENESS', 'TREATMENT_SCENARIO', 'ROADMAP_OPTION', 'ACL_GRANT', 'ACTIVITY', 'IMPORT_BATCH', 'LIBRARY_UPDATE', 'SUPPLIER_TIER', 'PRODUCT_METRIC'];
     #[ORM\Id, ORM\GeneratedValue, ORM\Column] private ?int $id = null;
     #[ORM\ManyToOne] #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')] private Organization $organization;
@@ -43,9 +44,18 @@ class AnalysisArtifact
         $this->createdAt = new \DateTimeImmutable();
     }
 
+    public function markExternalEvidencePending(string $originalKey, string $digest, int $integrationId): void
+    {
+        if ('EVIDENCE' !== $this->kind || 'DRAFT' !== $this->status || !str_starts_with($this->idempotencyKey, self::EXTERNAL_KEY_PREFIX)) {
+            throw new \LogicException('Preuve externe invalide.');
+        }
+        $this->payload['_external'] = ['idempotencyKey' => $originalKey, 'digest' => $digest, 'serviceIntegrationId' => $integrationId];
+        $this->status = 'PENDING_REVIEW';
+    }
+
     public function approve(User $approver): void
     {
-        if ($approver === $this->owner || $approver->getOrganization() !== $this->organization) {
+        if ($approver === $this->owner || $approver->getOrganization() !== $this->organization || 'APPROVED' === $this->status && str_starts_with($this->idempotencyKey, self::EXTERNAL_KEY_PREFIX)) {
             throw new \LogicException('Approbation indépendante invalide.');
         } $this->status = 'APPROVED';
         $this->approvedBy = $approver;

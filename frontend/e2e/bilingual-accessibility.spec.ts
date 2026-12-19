@@ -186,13 +186,34 @@ test("la génération d'un rapport affiche le résultat et permet son export", a
     sessionStorage.setItem("riskpilot.accessToken", accessToken);
   }, token);
 
+  const headers = { Authorization: `Bearer ${token}` };
+  const profile = await request.get("/api/me", { headers });
+  expect(profile.ok()).toBeTruthy();
+  const { id: ownerId } = (await profile.json()) as { id: number };
+  const templateTitle = `E2E management report ${Date.now()}`;
+  const template = await request.post("/api/operations/records", {
+    headers,
+    data: {
+      type: "REPORT_TEMPLATE",
+      title: templateTitle,
+      status: "ACTIVE",
+      ownerId,
+      details: {
+        version: "1",
+        blocks: ["risks", "actions"],
+        classification: "CONFIDENTIAL",
+        approved: true,
+        approvedBy: "E2E reviewer",
+      },
+    },
+  });
+  expect(template.ok()).toBeTruthy();
   await page.goto("/decision", { waitUntil: "networkidle" });
+  await page.getByRole("tab", { name: /^(Rapports|Reports)$/ }).click();
   await page
-    .getByRole("tab", { name: /Rapports gouvernés|Governed reports/ })
-    .click();
-  await page
+    .locator(".MuiCard-root")
+    .filter({ hasText: templateTitle })
     .getByRole("button", { name: /Générer le rapport|Generate report/ })
-    .first()
     .click();
 
   await expect(

@@ -591,6 +591,7 @@ export function DecisionWorkspacePage() {
                 <Button
                   color="inherit"
                   size="small"
+                  aria-label="Télécharger JSON"
                   startIcon={<DownloadOutlined />}
                   disabled={downloadReport.isPending}
                   onClick={() =>
@@ -742,6 +743,7 @@ export function DecisionWorkspacePage() {
                   item.details.approved === true &&
                   canContribute && (
                     <Button
+                      aria-label="Générer le rapport"
                       startIcon={<PlayArrowOutlined />}
                       disabled={runReport.isPending}
                       onClick={() => runReport.mutate(item.id)}
@@ -848,7 +850,7 @@ export function DecisionWorkspacePage() {
                 <TextField
                   type="date"
                   label="Échéance"
-                            slotProps={{ inputLabel: { shrink: true } }}
+                  slotProps={{ inputLabel: { shrink: true } }}
                   value={form.dueAt}
                   onChange={(event) =>
                     setForm({ ...form, dueAt: event.target.value })
@@ -1165,7 +1167,7 @@ export function DecisionWorkspacePage() {
                             fullWidth
                             type="date"
                             label="Au"
-                  slotProps={{ inputLabel: { shrink: true } }}
+                            slotProps={{ inputLabel: { shrink: true } }}
                             value={String(period.until ?? "")}
                             onChange={(event) =>
                               updatePeriod("until", event.target.value)

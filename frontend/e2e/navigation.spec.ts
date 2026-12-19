@@ -42,9 +42,11 @@ test("un seul groupe reste ouvert entre Pilotage et NIS2", async ({
     await expect(openMenu).toBeVisible();
     await openMenu.click();
   }
-  const pilotage = page.getByRole("button", { name: /Pilotage|Management/ });
+  const pilotage = page.getByRole("button", {
+    name: /^(Pilotage|Management)$/,
+  });
   const compliance = page.getByRole("button", {
-    name: /Conformité et contrôles|Compliance and controls/,
+    name: /Conformité et résilience|Compliance and resilience/,
   });
   await expect(pilotage).toHaveAttribute("aria-expanded", "true");
   await expect(compliance).toHaveAttribute("aria-expanded", "false");
@@ -53,7 +55,7 @@ test("un seul groupe reste ouvert entre Pilotage et NIS2", async ({
   await expect(pilotage).toHaveAttribute("aria-expanded", "false");
   await expect(compliance).toHaveAttribute("aria-expanded", "true");
   await page
-    .getByRole("button", { name: /Conformité NIS2|NIS2 compliance/ })
+    .getByRole("button", { name: /^(Tableau de bord NIS2|NIS2 dashboard)$/i })
     .click();
 
   await expect(page).toHaveURL(/\/nis2$/);
@@ -62,11 +64,11 @@ test("un seul groupe reste ouvert entre Pilotage et NIS2", async ({
   }
   await expect(
     page.getByRole("button", {
-      name: /Conformité et contrôles|Compliance and controls/,
+      name: /Conformité et résilience|Compliance and resilience/,
     }),
   ).toHaveAttribute("aria-expanded", "true");
   await expect(
-    page.getByRole("button", { name: /Pilotage|Management/ }),
+    page.getByRole("button", { name: /^(Pilotage|Management)$/ }),
   ).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator('nav [aria-expanded="true"]')).toHaveCount(1);
 });
@@ -554,6 +556,22 @@ test("le mode pilotage prépare réellement le brouillon de risque proposé", as
     })
     .click();
 
+  await expect(
+    dialog.getByRole("textbox", {
+      name: /Décrivez le risque à créer|Describe the risk to create/,
+    }),
+  ).toHaveValue("Crée un risque de rançongiciel sur notre plateforme cloud.");
+  const draftConsent = dialog.getByRole("checkbox", {
+    name: /J’autorise l’envoi|I authorize sending/,
+  });
+  await expect(draftConsent).not.toBeChecked();
+  expect(draftCalls).toBe(0);
+  await draftConsent.check();
+  await dialog
+    .getByRole("button", {
+      name: /Générer le brouillon avec l’IA|Generate draft with AI/,
+    })
+    .click();
   await expect(
     dialog.getByRole("textbox", {
       name: /Quel événement redouté|Which feared event/,

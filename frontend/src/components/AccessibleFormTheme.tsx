@@ -9,7 +9,8 @@ const theme = createTheme({
         slotProps: {
           inputLabel: (state) => {
             const select = (state as TextFieldProps).slotProps?.select;
-            const native = state.SelectProps?.native ||
+            const native =
+              state.SelectProps?.native ||
               (typeof select === "object" && select?.native);
             // Custom MUI selects are labelled by aria-labelledby, not HTML for.
             return state.select && !native ? { htmlFor: undefined } : {};
