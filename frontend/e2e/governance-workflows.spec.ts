@@ -36,7 +36,9 @@ test("le plan d’action guide la saisie et conserve les détails secondaires", 
     .getByText(/Informations complémentaires|Additional information/)
     .click();
   await expect(
-    dialog.getByLabel(/Référence du ticket|Ticket reference/),
+    dialog.getByRole("textbox", {
+      name: /R[eé]f[eé]rence du ticket|Ticket reference/,
+    }),
   ).toBeVisible();
   await dialog.getByRole("button", { name: /Annuler|Cancel/ }).click();
 });
@@ -62,7 +64,7 @@ test("les vues NIS2 et EBIOS rendent les priorités et étapes explicites", asyn
   ).toBeVisible();
   await expect(
     page.getByText(
-      /Parcours EBIOS RM|EBIOS RM journey|Créez d’abord une analyse|Create an EBIOS analysis first/,
+      /Parcours EBIOS RM|EBIOS RM workflow|Créez d’abord une analyse|First create an EBIOS RM analysis/,
     ),
   ).toBeVisible();
 });
