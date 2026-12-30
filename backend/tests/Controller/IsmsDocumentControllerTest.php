@@ -96,7 +96,7 @@ final class IsmsDocumentControllerTest extends WebTestCase
         self::assertSame(3, $this->payload()['currentVersion']);
 
         $this->authenticate($this->admin);
-        $this->json('POST', '/api/isms-documents/'.$document['id'].'/approve', ['nextReviewAt' => (new \DateTimeImmutable('+1 year'))->format('Y-m-d')]);
+        $this->approveCurrent($document['id'], (new \DateTimeImmutable('+1 year'))->format('Y-m-d'));
         self::assertResponseIsSuccessful();
         self::assertSame('APPROVED', $this->payload()['status']);
         self::assertSame($this->admin->getId(), $this->payload()['approval']['approvedBy']['id']);
@@ -188,7 +188,7 @@ final class IsmsDocumentControllerTest extends WebTestCase
         $this->authenticate($this->viewer);
         $this->json('POST', '/api/isms-documents/'.$documentId.'/shares', []);
         self::assertResponseStatusCodeSame(422);
-        $this->json('POST', '/api/isms-documents/'.$documentId.'/approve', ['nextReviewAt' => (new \DateTimeImmutable('+1 year'))->format('Y-m-d')]);
+        $this->approveCurrent($documentId, (new \DateTimeImmutable('+1 year'))->format('Y-m-d'));
         self::assertResponseIsSuccessful();
         $this->json('POST', '/api/isms-documents/'.$documentId.'/shares', []);
         self::assertResponseStatusCodeSame(201);
@@ -250,12 +250,72 @@ final class IsmsDocumentControllerTest extends WebTestCase
         $this->json('POST', '/api/isms-documents/'.$documentId.'/acl', ['userId' => $this->viewer->getId(), 'permission' => []]);
         self::assertResponseStatusCodeSame(422);
 
-        $this->json('POST', '/api/isms-documents/'.$documentId.'/approve', ['nextReviewAt' => (new \DateTimeImmutable('+1 year'))->format('Y-m-d')]);
+        $this->approveCurrent($documentId, (new \DateTimeImmutable('+1 year'))->format('Y-m-d'));
         self::assertResponseIsSuccessful();
         $this->json('POST', '/api/isms-documents/'.$documentId.'/shares', ['password' => []]);
         self::assertResponseStatusCodeSame(422);
         $this->json('POST', '/api/isms-documents/'.$documentId.'/shares', ['expiresAt' => []]);
         self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testApprovalAppliesOnlyToTheReviewedVersion(): void
+    {
+        $this->authenticate($this->admin);
+        $document = $this->createDocument('Politique examinée');
+        $url = '/api/isms-documents/'.$document['id'];
+        $reviewed = $document['currentVersion'];
+        $next = (new \DateTimeImmutable('+1 year'))->format('Y-m-d');
+
+        // Le contenu change après la lecture par la personne qui approuve.
+        $this->json('PUT', $url, ['title' => $document['title'], 'category' => $document['category'], 'content' => 'Contenu modifié', 'ownerId' => $this->admin->getId()]);
+        self::assertResponseIsSuccessful();
+
+        $this->json('POST', $url.'/approve', ['nextReviewAt' => $next, 'version' => $reviewed]);
+        self::assertResponseStatusCodeSame(409);
+        $this->json('POST', $url.'/approve', ['nextReviewAt' => $next]);
+        self::assertResponseStatusCodeSame(422);
+        $this->client->request('GET', $url);
+        self::assertSame('DRAFT', $this->payload()['status']);
+
+        $this->json('POST', $url.'/approve', ['nextReviewAt' => $next, 'version' => $reviewed + 1]);
+        self::assertResponseIsSuccessful();
+        self::assertSame('APPROVED', $this->payload()['status']);
+    }
+
+    public function testMetadataChangeInvalidatesApproval(): void
+    {
+        $this->authenticate($this->admin);
+        $document = $this->createDocument('Politique approuvée');
+        $url = '/api/isms-documents/'.$document['id'];
+        $this->approveCurrent($document['id'], (new \DateTimeImmutable('+1 year'))->format('Y-m-d'));
+        self::assertSame('APPROVED', $this->payload()['status']);
+
+        $this->json('PUT', $url, ['title' => 'Nouveau titre', 'category' => $document['category'], 'content' => 'Contenu', 'ownerId' => $this->admin->getId()]);
+        self::assertResponseIsSuccessful();
+        self::assertSame('DRAFT', $this->payload()['status']);
+        self::assertNull($this->payload()['approval']['approvedBy']);
+    }
+
+    public function testConcurrentWriteIsRefused(): void
+    {
+        $this->authenticate($this->admin);
+        $id = $this->createDocument('Politique concurrente')['id'];
+        $manager = self::getContainer()->get(EntityManagerInterface::class);
+        $manager->clear();
+        $stale = $manager->find(\App\Entity\IsmsDocument::class, $id);
+        // Une autre requête enregistre le document entre la lecture et l’écriture.
+        $manager->getConnection()->executeStatement('UPDATE isms_documents SET lock_version = lock_version + 1 WHERE id = ?', [$id]);
+        $stale->approve($stale->getOwner(), new \DateTimeImmutable('+1 year'));
+
+        $this->expectException(\Doctrine\ORM\OptimisticLockException::class);
+        $manager->flush();
+    }
+
+    private function approveCurrent(int $id, string $nextReviewAt): void
+    {
+        $this->client->request('GET', '/api/isms-documents/'.$id);
+        $version = $this->payload()['currentVersion'] ?? 1;
+        $this->json('POST', '/api/isms-documents/'.$id.'/approve', ['nextReviewAt' => $nextReviewAt, 'version' => $version]);
     }
 
     /** @return array<string, mixed> */
@@ -271,7 +331,7 @@ final class IsmsDocumentControllerTest extends WebTestCase
     {
         $this->authenticate($this->admin);
         $policy = $this->createDocument('Politique de sécurité de l’information');
-        $this->json('POST', '/api/isms-documents/'.$policy['id'].'/approve', ['nextReviewAt' => (new \DateTimeImmutable('+1 year'))->format('Y-m-d')]);
+        $this->approveCurrent($policy['id'], (new \DateTimeImmutable('+1 year'))->format('Y-m-d'));
         self::assertResponseIsSuccessful();
         $this->createDocument('Programme d’audit interne 2026', 'Rapport');
 
@@ -292,7 +352,7 @@ final class IsmsDocumentControllerTest extends WebTestCase
         $document = $this->createDocument('Ancienne procédure', 'Procédure');
         $this->json('PUT', '/api/isms-documents/'.$document['id'], ['title' => 'Ancienne procédure', 'category' => 'Procédure', 'status' => 'ARCHIVED', 'content' => 'Contenu']);
         self::assertResponseIsSuccessful();
-        $this->json('POST', '/api/isms-documents/'.$document['id'].'/approve', ['nextReviewAt' => (new \DateTimeImmutable('+1 year'))->format('Y-m-d')]);
+        $this->approveCurrent($document['id'], (new \DateTimeImmutable('+1 year'))->format('Y-m-d'));
         self::assertResponseStatusCodeSame(422);
         self::assertStringContainsString('archivé', $this->payload()['message']);
 

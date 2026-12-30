@@ -353,7 +353,7 @@ Les schémas obligatoires varient selon le type : traitement RGPD, AIPD, violati
 - `GET /api/isms-documents/collaborators` : utilisateurs actifs sélectionnables comme propriétaire ou ACL ;
 - `GET|PUT|DELETE /api/isms-documents/{id}` : détail, nouvelle version et suppression ;
 - `POST|GET|DELETE /api/isms-documents/{id}/file` : ajout, téléchargement et retrait d’un fichier Word ;
-- `POST /api/isms-documents/{id}/approve` : approbation nominative avec date obligatoire de prochaine revue (refusée pour un document archivé) ; le scheduler exécute `app:isms:remind-reviews` (une relance par semaine et par document dont la revue est en retard ou due sous 30 jours) ;
+- `POST /api/isms-documents/{id}/approve` : approbation nominative avec date obligatoire de prochaine revue (refusée pour un document archivé) ; le corps doit contenir `version`, la `currentVersion` examinée : `422` si absente, `409 VERSION_CHANGED` si le document a changé depuis ; une écriture concurrente sur le même document est aussi refusée par `409` ; le scheduler exécute `app:isms:remind-reviews` (une relance par semaine et par document dont la revue est en retard ou due sous 30 jours) ;
 - `POST /api/isms-documents/{id}/versions/{versionId}/restore` : restauration sous forme d’une nouvelle version ;
 - `POST /api/isms-documents/{id}/acl` et `DELETE /api/isms-documents/{id}/acl/{aclId}` : ACL nominatives ;
 - `POST /api/isms-documents/{id}/shares` et `DELETE /api/isms-documents/{id}/shares/{shareId}` : création et révocation d’un partage ;

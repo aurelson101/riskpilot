@@ -42,6 +42,11 @@ framework:
             limit: 20
             interval: '1 minute'
 
+    exceptions:
+        Doctrine\ORM\OptimisticLockException:
+            status_code: 409
+            log_level: info
+
     #esi: true
     #fragments: true
 

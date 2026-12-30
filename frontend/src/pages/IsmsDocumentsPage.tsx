@@ -380,12 +380,19 @@ export function IsmsDocumentsPage() {
   });
   const approve = useMutation({
     mutationFn: () =>
-      api.post(`/isms-documents/${selectedId}/approve`, { nextReviewAt }),
+      api.post(`/isms-documents/${selectedId}/approve`, {
+        nextReviewAt,
+        version: current?.currentVersion,
+      }),
     onSuccess: async () => {
       setNextReviewAt("");
       await refresh();
     },
-    onError: (caught) => setError(message(caught)),
+    onError: async (caught) => {
+      setError(message(caught));
+      // Version dépassée : on recharge pour que la nouvelle soit relue avant d'approuver.
+      await refresh();
+    },
   });
 
   const openCreate = () => {

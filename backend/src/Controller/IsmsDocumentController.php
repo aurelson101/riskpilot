@@ -383,6 +383,13 @@ final readonly class IsmsDocumentController
         if ($nextReviewAt <= new \DateTimeImmutable('today')) {
             return $this->invalid('La prochaine revue doit être postérieure à aujourd’hui.');
         }
+        // L’approbation porte sur la version lue par la personne qui approuve, pas sur celle présente au moment du clic.
+        if (!is_int($input['version'] ?? null)) {
+            return $this->invalid('La version examinée est obligatoire.');
+        }
+        if ($input['version'] !== $document->getCurrentVersion()) {
+            return new JsonResponse(['code' => 'VERSION_CHANGED', 'message' => 'Le document a changé depuis votre lecture : une nouvelle revue est nécessaire.'], 409);
+        }
         $document->approve($actor, $nextReviewAt);
         $this->entityManager->flush();
 

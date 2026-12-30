@@ -42,6 +42,8 @@ class IsmsDocument
     #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $approvedAt = null;
     #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $nextReviewAt = null;
     #[ORM\Column] private int $currentVersion = 1;
+    // Verrou optimiste : deux écritures simultanées ne peuvent pas laisser un contenu modifié marqué « approuvé ».
+    #[ORM\Version] #[ORM\Column(type: 'integer', options: ['default' => 1])] private int $lockVersion = 1;
     #[ORM\Column] private \DateTimeImmutable $createdAt;
     #[ORM\Column] private \DateTimeImmutable $updatedAt;
     /** @var Collection<int, IsmsDocumentVersion> */
