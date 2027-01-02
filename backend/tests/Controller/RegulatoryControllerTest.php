@@ -55,6 +55,39 @@ final class RegulatoryControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(204);
     }
 
+    public function testModifyingAnExceptionRequiresANewIndependentApproval(): void
+    {
+        $this->authenticate($this->manager);
+        $input = ['type' => 'EXCEPTION', 'title' => 'Dérogation chiffrement', 'ownerId' => $this->manager->getId(), 'expiresAt' => (new \DateTimeImmutable('+30 days'))->format('Y-m-d'), 'details' => ['justification' => 'Legacy', 'risk' => 'Confidentialité', 'compensatingMeasure' => 'Segmentation']];
+        $this->client->jsonRequest('POST', '/api/regulatory-records', $input);
+        $url = '/api/regulatory-records/'.$this->payload()['id'];
+        $this->client->jsonRequest('PUT', $url, ['status' => 'APPROVED'] + $input);
+        self::assertResponseStatusCodeSame(422, 'L’approbation ne s’obtient pas par une simple modification.');
+
+        $this->authenticate($this->admin);
+        $this->client->jsonRequest('POST', $url.'/approve');
+        self::assertResponseIsSuccessful();
+
+        $this->authenticate($this->manager);
+        $input['details']['compensatingMeasure'] = 'Aucune';
+        $this->client->jsonRequest('PUT', $url, ['status' => 'APPROVED'] + $input);
+        self::assertResponseStatusCodeSame(422);
+        $this->client->jsonRequest('PUT', $url, ['status' => 'IN_REVIEW'] + $input);
+        self::assertResponseIsSuccessful();
+        self::assertSame('IN_REVIEW', $this->payload()['status']);
+        self::assertNull($this->payload()['approvedBy']);
+        self::assertNull($this->payload()['approvedAt']);
+    }
+
+    public function testTheWriterCannotApproveByNamingSomeoneElseResponsible(): void
+    {
+        $this->authenticate($this->admin);
+        $this->client->jsonRequest('POST', '/api/regulatory-records', ['type' => 'EXCEPTION', 'title' => 'Dérogation chiffrement', 'ownerId' => $this->manager->getId(), 'expiresAt' => (new \DateTimeImmutable('+30 days'))->format('Y-m-d'), 'details' => ['justification' => 'Legacy', 'risk' => 'Confidentialité', 'compensatingMeasure' => 'Segmentation']]);
+        self::assertResponseStatusCodeSame(201);
+        $this->client->jsonRequest('POST', '/api/regulatory-records/'.$this->payload()['id'].'/approve');
+        self::assertResponseStatusCodeSame(422);
+    }
+
     public function testRequiredPrivacyFieldsAreEnforced(): void
     {
         $this->authenticate($this->manager);

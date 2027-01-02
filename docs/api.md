@@ -341,7 +341,7 @@ Les relations reçues lors de la qualification d’un incident sont toutes réso
 - `GET|POST /api/regulatory-records` et `PUT|DELETE /api/regulatory-records/{id}` ;
 - `POST /api/regulatory-records/{id}/approve` : approbation indépendante d’une dérogation par un administrateur.
 
-Les schémas obligatoires varient selon le type : traitement RGPD, AIPD, violation de données, obligation ou dérogation. Les dérogations doivent expirer et ne peuvent pas être approuvées par leur responsable.
+Les schémas obligatoires varient selon le type : traitement RGPD, AIPD, violation de données, obligation ou dérogation. Les dérogations doivent expirer et ne peuvent pas être approuvées par leur responsable. L’approbation s’obtient uniquement par `/approve` : tout `PUT` l’efface, et un `PUT` demandant le statut `APPROVED` sur une dérogation est refusé (422). Aucun rédacteur (création ou modification) ne peut approuver la dérogation, même après avoir désigné un autre responsable ; les fiches antérieures au suivi des rédacteurs ne sont protégées que par le contrôle sur le responsable.
 
 ## Documents ISMS
 

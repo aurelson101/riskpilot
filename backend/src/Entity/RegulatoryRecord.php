@@ -24,19 +24,20 @@ class RegulatoryRecord
     #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $expiresAt = null;
     #[ORM\ManyToOne] #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')] private ?User $approvedBy = null;
     #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $approvedAt = null;
+    /** @var list<int> rédacteurs, le plus récent en dernier */ #[ORM\Column(type: 'json', options: ['default' => '[]'])] private array $contributorIds = [];
     #[ORM\Column] private \DateTimeImmutable $createdAt;
     #[ORM\Column] private \DateTimeImmutable $updatedAt;
     /**
      * @param array<string, mixed> $details
      * @param list<string>         $evidence
      */
-    public function __construct(Organization $organization, User $owner, string $type, string $title, array $details, array $evidence, ?\DateTimeImmutable $dueAt, ?\DateTimeImmutable $expiresAt)
+    public function __construct(Organization $organization, User $owner, string $type, string $title, array $details, array $evidence, ?\DateTimeImmutable $dueAt, ?\DateTimeImmutable $expiresAt, ?User $author = null)
     {
         $this->organization = $organization;
         $this->owner = $owner;
         $this->type = $type;
         $this->createdAt = $this->updatedAt = new \DateTimeImmutable();
-        $this->update($title, 'DRAFT', $details, $evidence, $dueAt, $expiresAt, $owner);
+        $this->update($title, 'DRAFT', $details, $evidence, $dueAt, $expiresAt, $owner, $author ?? $owner);
     }
 
     public function getId(): ?int
@@ -105,7 +106,7 @@ class RegulatoryRecord
      * @param array<string, mixed> $details
      * @param list<string>         $evidence
      */
-    public function update(string $title, string $status, array $details, array $evidence, ?\DateTimeImmutable $dueAt, ?\DateTimeImmutable $expiresAt, User $owner): void
+    public function update(string $title, string $status, array $details, array $evidence, ?\DateTimeImmutable $dueAt, ?\DateTimeImmutable $expiresAt, User $owner, User $editor): void
     {
         if ('' === trim($title) || !in_array($this->type, self::TYPES, true) || !in_array($status, self::STATUSES, true)) {
             throw new \InvalidArgumentException('Enregistrement réglementaire invalide.');
@@ -118,13 +119,23 @@ class RegulatoryRecord
             }
         } if ('EXCEPTION' === $this->type && null === $expiresAt) {
             throw new \InvalidArgumentException('Une dérogation doit expirer.');
-        } $this->title = trim($title);
+        }
+        // Seule approve() accorde une dérogation : toute modification exige une nouvelle approbation indépendante.
+        if ('EXCEPTION' === $this->type && 'APPROVED' === $status) {
+            throw new \InvalidArgumentException('Une dérogation modifiée doit être de nouveau approuvée par l’action d’approbation.');
+        }
+        $this->approvedBy = null;
+        $this->approvedAt = null;
+        $this->title = trim($title);
         $this->status = $status;
         $this->details = $details;
         $this->evidence = $evidence;
         $this->dueAt = $dueAt;
         $this->expiresAt = $expiresAt;
         $this->owner = $owner;
+        if (null !== $editorId = $editor->getId()) {
+            $this->contributorIds = [...array_values(array_diff($this->contributorIds, [$editorId])), $editorId];
+        }
         $this->updatedAt = new \DateTimeImmutable();
     }
 
@@ -132,7 +143,12 @@ class RegulatoryRecord
     {
         if ('EXCEPTION' !== $this->type || $approver === $this->owner || null === $this->expiresAt || $this->expiresAt <= new \DateTimeImmutable()) {
             throw new \LogicException('La dérogation exige un approbateur indépendant et une expiration future.');
-        } $this->status = 'APPROVED';
+        }
+        // Désigner un autre responsable ne rend pas le rédacteur indépendant.
+        if (in_array($approver->getId(), $this->contributorIds, true)) {
+            throw new \LogicException('Un rédacteur de la dérogation ne peut pas l’approuver.');
+        }
+        $this->status = 'APPROVED';
         $this->approvedBy = $approver;
         $this->approvedAt = $this->updatedAt = new \DateTimeImmutable();
     }

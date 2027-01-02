@@ -37,7 +37,7 @@ use Symfony\Component\Routing\Attribute\Route;
         if (null === $owner) {
             return $this->invalid('Responsable invalide.');
         } try {
-            $record = new RegulatoryRecord($actor->getOrganization(), $owner, (string) ($data['type'] ?? ''), (string) ($data['title'] ?? ''), (array) ($data['details'] ?? []), $this->strings((array) ($data['evidence'] ?? [])), empty($data['dueAt']) ? null : new \DateTimeImmutable((string) $data['dueAt']), empty($data['expiresAt']) ? null : new \DateTimeImmutable((string) $data['expiresAt']));
+            $record = new RegulatoryRecord($actor->getOrganization(), $owner, (string) ($data['type'] ?? ''), (string) ($data['title'] ?? ''), (array) ($data['details'] ?? []), $this->strings((array) ($data['evidence'] ?? [])), empty($data['dueAt']) ? null : new \DateTimeImmutable((string) $data['dueAt']), empty($data['expiresAt']) ? null : new \DateTimeImmutable((string) $data['expiresAt']), $this->currentUser->get());
             $this->entityManager->persist($record);
             $this->entityManager->flush();
         } catch (\InvalidArgumentException $exception) {
@@ -58,7 +58,7 @@ use Symfony\Component\Routing\Attribute\Route;
         if (null === $owner) {
             return $this->invalid('Responsable invalide.');
         } try {
-            $record->update((string) ($data['title'] ?? ''), (string) ($data['status'] ?? 'DRAFT'), (array) ($data['details'] ?? []), $this->strings((array) ($data['evidence'] ?? [])), empty($data['dueAt']) ? null : new \DateTimeImmutable((string) $data['dueAt']), empty($data['expiresAt']) ? null : new \DateTimeImmutable((string) $data['expiresAt']), $owner);
+            $record->update((string) ($data['title'] ?? ''), (string) ($data['status'] ?? 'DRAFT'), (array) ($data['details'] ?? []), $this->strings((array) ($data['evidence'] ?? [])), empty($data['dueAt']) ? null : new \DateTimeImmutable((string) $data['dueAt']), empty($data['expiresAt']) ? null : new \DateTimeImmutable((string) $data['expiresAt']), $owner, $this->currentUser->get());
             $this->entityManager->flush();
         } catch (\InvalidArgumentException $exception) {
             return $this->invalid($exception->getMessage());
